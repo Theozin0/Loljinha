@@ -367,3 +367,19 @@ create policy "admin altera aparencia" on public.site_settings for update to aut
 drop trigger if exists site_settings_touch on public.site_settings;
 create trigger site_settings_touch before update on public.site_settings
   for each row execute function public.touch_updated_at();
+
+-- ---------------------------------------------------------------------
+-- Fotos reais da carta (condição)
+-- ---------------------------------------------------------------------
+create or replace function public._photos_ok(p jsonb) returns boolean
+language sql immutable as $$
+  select jsonb_typeof(p) = 'array' and jsonb_array_length(p) <= 8 and coalesce((
+    select bool_and(jsonb_typeof(e) = 'string'
+                    and (e #>> '{}') ~ '^https://[^\s"''<>()\\]+$'
+                    and char_length(e #>> '{}') <= 400)
+    from jsonb_array_elements(p) e), true);
+$$;
+
+alter table public.products add column if not exists photos jsonb not null default '[]'::jsonb;
+alter table public.products drop constraint if exists products_photos_check;
+alter table public.products add constraint products_photos_check check (public._photos_ok(photos));

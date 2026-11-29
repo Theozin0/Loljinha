@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261126-2358';
-import { loadTheme, applyTheme } from './theme.js?v=20261126-2358';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2030';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2030';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -48,7 +48,10 @@ function loadCachedProducts() {
 async function loadProducts() {
   try {
     if (!configured) throw new Error('Loja em configuração. Volte em breve!');
-    const rows = await db.select('products', 'select=id,type,name,set_name,card_number,condition,language,rarity,description,price_cents,stock,image,featured,created_at&active=eq.true&order=featured.desc,created_at.desc');
+    const cols = 'id,type,name,set_name,card_number,condition,language,rarity,description,price_cents,stock,image,featured,created_at';
+    const q = '&active=eq.true&order=featured.desc,created_at.desc';
+    const rows = await db.select('products', `select=${cols},photos${q}`)
+      .catch(() => db.select('products', `select=${cols}${q}`));   // banco ainda sem a coluna de fotos
     setProducts(rows);
     try { localStorage.setItem(PRODUCTS_CACHE, JSON.stringify({ t: Date.now(), rows })); } catch { /* ignore */ }
     // remove do carrinho o que saiu de estoque
@@ -101,7 +104,9 @@ function productCard(p, i = 99) {
       h('span', { class: `tag ${p.type}` }, p.type === 'lacrado' ? 'Lacrado' : 'Avulsa'),
       p.featured ? h('span', { class: 'tag star' }, '★') : null,
       lang ? h('span', { class: 'pill-badge lang', title: p.language }, h('small', {}, lang[0]), lang[1]) : null,
-      cond ? h('span', { class: 'pill-badge cond', title: p.condition }, cond) : null),
+      (cond || p.photos?.length) ? h('span', { class: 'badges-right' },
+        p.photos?.length ? h('span', { class: 'pill-badge cam', title: `${p.photos.length} foto(s) real(is) da carta` }, CAM_ICON()) : null,
+        cond ? h('span', { class: 'pill-badge cond', title: p.condition }, cond) : null) : null),
     h('div', { class: 'product-body' },
       h('h3', {}, p.name, p.card_number ? h('span', { class: 'num' }, ` (${p.card_number})`) : null),
       h('p', { class: 'detail' }, [p.set_name, p.rarity].filter(Boolean).join(' · ') || ' '),
@@ -228,7 +233,9 @@ function openProduct(p) {
       magnifier(h('div', { class: 'pd-media' }, productImage(p, 'pd-img', { eager: true }))),
       h('div', { class: 'pd-info' },
         h('h2', {}, p.name),
-        h('dl', { class: 'specs' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+        h('dl', { class: 'specs' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v,
+          k === 'Condição' && p.photos?.length ? h('button', { type: 'button', class: 'cam-btn', 'data-tip': 'Ver fotos reais da carta', 'aria-label': 'Ver fotos reais da carta', onclick: () => openPhotos(p) }, CAM_ICON()) : null)])),
+        p.photos?.length ? h('button', { type: 'button', class: 'photos-link', onclick: () => openPhotos(p) }, CAM_ICON(), ` Ver ${p.photos.length === 1 ? 'foto real' : `${p.photos.length} fotos reais`} da carta`) : null,
         p.description ? h('p', { class: 'pd-desc' }, p.description) : null,
         h('p', { class: 'price big' }, brl(p.price_cents)),
         h('p', { class: 'muted small' }, p.stock > 0 ? `${p.stock} disponível(is)` : 'Esgotado'),
@@ -544,4 +551,73 @@ function magnifier(media) {
     show(last.cx, last.cy, last.touch);
   }, { passive: false });
   return media;
+}
+
+// ---------- Fotos reais da carta (visualizador)
+function CAM_ICON() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'cam-ico');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M4 7h3l1.6-2.2A1.5 1.5 0 0 1 9.8 4h4.4a1.5 1.5 0 0 1 1.2.8L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z');
+  const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', '13'); c.setAttribute('r', '4');
+  for (const el of [path, c]) { el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'currentColor'); el.setAttribute('stroke-width', '2'); el.setAttribute('stroke-linejoin', 'round'); }
+  svg.append(path, c);
+  return svg;
+}
+
+function openPhotos(p, start = 0) {
+  const list = (p.photos || []).filter((u) => typeof u === 'string' && u.startsWith('https://'));
+  if (!list.length) return;
+  const dlg = $('#photoDialog');
+  let i = Math.min(start, list.length - 1);
+  const img = h('img', { class: 'pv-img', alt: '', decoding: 'async' });
+  const counter = h('span', { class: 'pv-counter' });
+  const thumbs = list.map((u, k) => h('button', { type: 'button', class: 'pv-thumb', 'aria-label': `Foto ${k + 1}`, onclick: () => go(k) },
+    h('img', { src: u, alt: '', loading: 'lazy', decoding: 'async' })));
+  const go = (k) => {
+    i = (k + list.length) % list.length;
+    img.src = list[i]; img.alt = `${p.name} — foto real ${i + 1} de ${list.length}`;
+    counter.textContent = `${i + 1} / ${list.length}`;
+    thumbs.forEach((t, k2) => { t.classList.toggle('on', k2 === i); if (k2 === i) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    // pré-carrega a próxima
+    if (list.length > 1) { const n = new Image(); n.src = list[(i + 1) % list.length]; }
+  };
+  const many = list.length > 1;
+  const stage = h('div', { class: 'pv-stage' }, img,
+    many ? h('button', { type: 'button', class: 'pv-nav prev', 'aria-label': 'Foto anterior', onclick: () => go(i - 1) }, '‹') : null,
+    many ? h('button', { type: 'button', class: 'pv-nav next', 'aria-label': 'Próxima foto', onclick: () => go(i + 1) }, '›') : null,
+    many ? counter : null);
+  magnifier(stage);
+  // arrastar para o lado no celular troca de foto (toque rápido; segurar abre a lupa)
+  let sx = null, st = 0;
+  stage.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; st = Date.now(); }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (sx == null || !many) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    if (Math.abs(dx) > 60 && Date.now() - st < 350) go(dx < 0 ? i + 1 : i - 1);
+    sx = null;
+  });
+
+  const lang = langBadge(p.language), out = p.stock <= 0;
+  dlg.replaceChildren(
+    h('div', { class: 'dialog-head' },
+      h('h2', {}, p.name, p.card_number ? h('span', { class: 'num' }, ` (${p.card_number})`) : null),
+      h('button', { type: 'button', class: 'icon-btn', onclick: () => dlg.close(), 'aria-label': 'Fechar' }, '✕')),
+    h('div', { class: 'pv-info' },
+      h('strong', { class: 'price' }, brl(p.price_cents)),
+      h('span', { class: 'units' }, out ? 'Esgotado' : `${p.stock} un.`),
+      h('button', { type: 'button', class: 'btn primary sm', disabled: out, onclick: () => { addToCart(p); dlg.close(); $('#productDialog').close(); } }, '🛒 Comprar')),
+    h('div', { class: 'pv-tags' },
+      p.condition ? h('span', { class: 'pv-tag' }, h('i', { class: 'dot' }), condLabel(p.condition)) : null,
+      lang ? h('span', { class: 'pv-tag' }, h('small', {}, lang[0]), ` ${p.language}`) : null,
+      p.rarity ? h('span', { class: 'pv-tag' }, p.rarity) : null),
+    stage,
+    many ? h('div', { class: 'pv-thumbs' }, thumbs) : null,
+    h('p', { class: 'pv-note' }, '📷 Fotos reais desta unidade. A lupa amplia os detalhes da condição.'));
+  const onKey = (e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); };
+  dlg.addEventListener('keydown', onKey);
+  dlg.addEventListener('close', () => dlg.removeEventListener('keydown', onKey), { once: true });
+  go(i);
+  dlg.showModal();
 }

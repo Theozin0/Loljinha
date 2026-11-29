@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261126-2358">
-  <script type="module" src="admin.js?v=20261126-2358"></script>
+  <link rel="stylesheet" href="style.css?v=20261129-2030">
+  <script type="module" src="admin.js?v=20261129-2030"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
@@ -204,6 +204,17 @@
             <label>Imagem<input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp"></label>
             <label>…ou link da imagem (https)<input name="image" maxlength="300" placeholder="https://…"></label>
           </div>
+        </div>
+        <div class="span-2 photos-field">
+          <div class="photos-head">
+            <div>
+              <p class="field-label">📷 Fotos reais da carta <small class="muted">(condição — até 8)</small></p>
+              <small class="muted">Na loja aparece um ícone de câmera; o cliente vê as fotos ampliadas.</small>
+            </div>
+            <label class="btn ghost sm" id="photosAddBtn">+ Adicionar fotos<input type="file" id="photosFile" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+          </div>
+          <div class="photos-grid" id="photosGrid"></div>
+          <p class="notice small" id="photosNeedSql" hidden>Para usar as fotos reais, rode o arquivo <b>atualizacao-fotos.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
         </div>
         <label class="span-2">Descrição<textarea name="description" rows="3" maxlength="2000"></textarea></label>
         <label class="check"><input type="checkbox" name="active" checked> Visível na loja</label>

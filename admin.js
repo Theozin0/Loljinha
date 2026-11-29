@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261126-2358';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261126-2358';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261129-2030';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261129-2030';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -166,7 +166,13 @@ $('#productSearch').addEventListener('input', (e) => { state.productSearch = e.t
 $('#newProduct').addEventListener('click', () => openProductForm(null));
 
 async function loadProducts() {
-  await handle(async () => { state.products = await db.select('products', 'select=*&order=created_at.desc'); renderProducts(); });
+  await handle(async () => {
+    state.products = await db.select('products', 'select=*&order=created_at.desc');
+    // a coluna "photos" só existe depois de rodar atualizacao-fotos.sql
+    state.hasPhotos = state.products.length ? 'photos' in state.products[0]
+      : await db.select('products', 'select=photos&limit=1').then(() => true, () => false);
+    renderProducts();
+  });
 }
 function renderProducts() {
   const q = state.productSearch;
@@ -188,7 +194,7 @@ function productRow(p) {
   }) });
   return h('tr', { class: p.active ? '' : 'inactive' },
     h('td', {}, productImage(p, 'table-thumb')),
-    h('td', {}, h('strong', {}, p.name, p.featured ? ' ★' : ''), h('br'), h('small', { class: 'muted' }, productDetail(p))),
+    h('td', {}, h('strong', {}, p.name, p.featured ? ' ★' : '', p.photos?.length ? h('span', { class: 'muted', title: `${p.photos.length} foto(s) real(is)` }, ` 📷${p.photos.length}`) : null), h('br'), h('small', { class: 'muted' }, productDetail(p))),
     h('td', {}, h('span', { class: `tag inline ${p.type}` }, p.type === 'lacrado' ? 'Lacrado' : 'Avulsa')),
     h('td', {}, brl(p.price_cents)),
     h('td', {}, h('div', { class: 'qty sm' }, h('button', { onclick: () => adjust(-1), 'aria-label': 'Diminuir estoque' }, '−'), stockEl, h('button', { onclick: () => adjust(1), 'aria-label': 'Aumentar estoque' }, '+'))),
@@ -197,7 +203,8 @@ function productRow(p) {
       h('button', { class: 'link', onclick: () => openProductForm(p) }, 'Editar'),
       h('button', { class: 'link danger', onclick: () => handle(async () => {
         if (!confirm(`Excluir "${p.name}" definitivamente? (Para só esconder, desmarque "Visível")`)) return;
-        await db.remove('products', `id=eq.${p.id}`); await deleteImage(p.image); toast('Produto excluído'); loadProducts();
+        await db.remove('products', `id=eq.${p.id}`); await deleteImage(p.image);
+        for (const url of p.photos || []) await deleteImage(url); toast('Produto excluído'); loadProducts();
       }) }, 'Excluir'))));
 }
 
@@ -209,9 +216,43 @@ function syncTypeFields() {
 function preview(url) {
   $('#imagePreview').replaceChildren(url ? h('img', { src: url, alt: 'Pré-visualização' }) : h('span', { class: 'muted small' }, 'Sem imagem'));
 }
+// ---------- Fotos reais (condição)
+let photos = [];
+const MAX_PHOTOS = 8;
+function renderPhotos() {
+  const ok = state.hasPhotos !== false;
+  $('#photosNeedSql').hidden = ok;
+  $('#photosAddBtn').hidden = !ok || photos.length >= MAX_PHOTOS;
+  $('#photosGrid').replaceChildren(...photos.map((url, i) => h('div', { class: 'photo-thumb' },
+    h('img', { src: url, alt: `Foto ${i + 1}`, loading: 'lazy' }),
+    i === 0 ? h('span', { class: 'photo-first' }, 'capa') : null,
+    h('div', { class: 'photo-actions' },
+      i > 0 ? h('button', { type: 'button', title: 'Mover para a esquerda', 'aria-label': 'Mover para a esquerda', onclick: () => { [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; renderPhotos(); } }, '‹') : null,
+      h('button', { type: 'button', class: 'del', title: 'Remover foto', 'aria-label': 'Remover foto', onclick: () => { photos.splice(i, 1); renderPhotos(); } }, '✕')))));
+}
+$('#photosFile').addEventListener('change', (e) => {
+  const files = [...e.target.files].slice(0, MAX_PHOTOS - photos.length);
+  e.target.value = '';
+  if (!files.length) return;
+  handle(async () => {
+    $('#saveProduct').disabled = true;
+    const btn = $('#photosAddBtn').firstChild;
+    try {
+      for (const [i, f] of files.entries()) {
+        btn.textContent = `Enviando ${i + 1}/${files.length}…`;
+        photos.push(await uploadImage(f, { maxSide: 2000 }));
+        renderPhotos();
+      }
+      toast(files.length > 1 ? `${files.length} fotos enviadas` : 'Foto enviada');
+    } finally { btn.textContent = '+ Adicionar fotos'; $('#saveProduct').disabled = false; }
+  });
+});
+
 function openProductForm(p) {
   state.editing = p;
   form.reset();
+  photos = Array.isArray(p?.photos) ? [...p.photos] : [];
+  renderPhotos();
   $('#productFormTitle').textContent = p ? 'Editar produto' : 'Novo produto';
   if (p) {
     for (const k of ['type', 'name', 'set_name', 'card_number', 'rarity', 'condition', 'language', 'description', 'image', 'stock']) form[k].value = p[k] ?? '';
@@ -247,11 +288,13 @@ form.addEventListener('submit', (e) => {
     description: form.description.value, image: form.image.value.trim(),
     price_cents, stock: Number(form.stock.value), active: form.active.checked, featured: form.featured.checked,
   };
+  if (state.hasPhotos !== false) body.photos = photos;
   handle(async () => {
     const p = state.editing;
     if (p) {
       await db.update('products', `id=eq.${p.id}`, body);
       if (p.image && p.image !== body.image) await deleteImage(p.image);
+      for (const url of p.photos || []) if (!photos.includes(url)) await deleteImage(url);   // fotos removidas
     } else await db.insert('products', body);
     $('#productDialog').close();
     toast(p ? 'Produto atualizado' : 'Produto cadastrado');
