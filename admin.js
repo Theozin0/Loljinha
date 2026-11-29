@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261129-2045';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261129-2045';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261129-2100';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261129-2100';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -74,7 +74,7 @@ function withTotals(o) {
   return { ...o, shipping_cents: shipping, total_cents: shipping == null ? null : o.subtotal_cents + shipping };
 }
 function customerMessage(o) {
-  const ship = o.free_shipping ? 'GRÁTIS' : brl(o.shipping_cents);
+  const ship = o.delivery === 'retirada' ? 'sem frete (retirada em mãos)' : o.free_shipping ? 'GRÁTIS' : brl(o.shipping_cents);
   const head = {
     confirmado: `Olá, ${o.customer_name.split(' ')[0]}! Seu pedido *${o.code}* foi confirmado ✅`,
     recusado: `Olá, ${o.customer_name.split(' ')[0]}! Infelizmente não conseguimos atender o pedido *${o.code}*.`,
@@ -138,8 +138,10 @@ function orderCard(o) {
       h('div', { class: 'order-customer' },
         h('h4', {}, o.customer_name),
         h('p', {}, h('a', { href: waLink(o.phone), target: '_blank', rel: 'noopener' }, `📱 ${o.phone}`), o.email ? ` · ${o.email}` : ''),
-        h('p', {}, `${o.street}, ${o.number}${o.complement ? ` - ${o.complement}` : ''}`),
-        h('p', {}, `${o.district} — ${o.city}/${o.state} — CEP ${o.cep.replace(/(\d{5})(\d{3})/, '$1-$2')}`),
+        ...(o.delivery === 'retirada'
+          ? [h('p', { class: 'pickup-tag' }, '🤝 Retirar em mãos — combinar local e horário pelo WhatsApp')]
+          : [h('p', {}, `${o.street}, ${o.number}${o.complement ? ` - ${o.complement}` : ''}`),
+             h('p', {}, `${o.district} — ${o.city}/${o.state} — CEP ${o.cep.replace(/(\d{5})(\d{3})/, '$1-$2')}`)]),
         o.notes ? h('p', { class: 'notice small' }, `Obs. do cliente: ${o.notes}`) : null),
       h('div', { class: 'order-items-box' },
         h('ul', { class: 'order-items' }, o.items.map((i) => h('li', {},
@@ -147,7 +149,7 @@ function orderCard(o) {
           h('span', {}, brl(i.qty * i.price_cents))))),
         h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('span', {}, brl(o.subtotal_cents))),
         h('div', { class: 'sum ship-row' }, h('span', {}, 'Frete'),
-          o.free_shipping ? h('span', { class: 'free-badge' }, 'GRÁTIS · Jundiaí/Várzea') : h('label', { class: 'inline-money' }, 'R$ ', shipInput)),
+          o.delivery === 'retirada' ? h('span', { class: 'free-badge' }, 'Retirada em mãos') : o.free_shipping ? h('span', { class: 'free-badge' }, 'GRÁTIS · Jundiaí/Várzea') : h('label', { class: 'inline-money' }, 'R$ ', shipInput)),
         h('div', { class: 'sum big' }, h('span', {}, 'Total'), totalEl))),
     editable ? noteInput : (o.admin_note ? h('p', { class: 'notice small' }, o.admin_note) : null),
     h('div', { class: 'order-actions' },

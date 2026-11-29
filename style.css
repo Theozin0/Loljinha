@@ -604,3 +604,16 @@ html, body { overflow-x: clip; }
   .co-manual .co-row { grid-template-columns: 1fr 1fr; }
   .co-manual .co-uf { grid-column: span 2; }
 }
+
+/* Retirar em mãos */
+.co-delivery { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.co-opt { position: relative; cursor: pointer; }
+.co-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.co-opt span { display: grid; gap: .15rem; height: 100%; padding: .65rem .75rem; border: 2px solid var(--line); border-radius: 12px; background: var(--card); transition: border-color .15s, background .15s; }
+.co-opt b { font-size: var(--step--1); }
+.co-opt small { font-size: var(--step--2); color: var(--muted); }
+.co-opt input:checked + span { border-color: var(--navy-2); background: color-mix(in srgb, var(--navy-2) 8%, var(--card)); }
+.co-opt input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.co-ship { display: grid; gap: .7rem; }
+.co-pickup-info { margin: 0; padding: .6rem .75rem; border-radius: 12px; background: color-mix(in srgb, var(--navy-2) 8%, var(--card)); font-size: var(--step--1); }
+.pickup-tag { font-weight: 700; color: var(--link, var(--navy-2)); }

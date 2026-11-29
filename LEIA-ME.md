@@ -108,3 +108,11 @@ No cadastro de cada produto (painel → Produtos → Editar), use **📷 Fotos r
 Na loja aparece um **ícone de câmera** no card e ao lado da condição. O cliente abre um visualizador com as fotos grandes, as setas, as miniaturas e a lupa.
 
 **Antes do primeiro uso**, rode o arquivo `atualizacao-fotos.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
+
+---
+
+## Retirar em mãos (Jundiaí e Várzea Paulista)
+
+Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Retirar em mãos**. Na retirada, ele preenche só o nome e o WhatsApp. O pedido chega no painel marcado como retirada, sem frete, para você combinar o local e o horário.
+
+**Antes do primeiro uso**, rode o arquivo `atualizacao-retirada.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado. Até lá, a opção fica escondida e a entrega continua funcionando normalmente.

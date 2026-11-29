@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2045';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2045';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2100';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2100';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -277,7 +277,8 @@ function openCart(open) {
 
 // ---------- Checkout
 // ---------- Checkout simplificado: nome, WhatsApp, CEP e número
-const co = { addr: null, cepDone: '', manual: false };
+const co = { addr: null, cepDone: '', manual: false, delivery: 'entrega' };
+const isPickup = () => co.delivery === 'retirada';
 const onlyDigits = (v) => String(v || '').replace(/\D/g, '');
 function maskPhone(v) {
   const d = onlyDigits(v).slice(0, 11);
@@ -295,7 +296,8 @@ function renderSummary() {
   const subtotal = lines.reduce((s, l) => s + l.qty * l.p.price_cents, 0);
   const f = $('#checkoutForm');
   const city = co.addr?.city || f.city.value, uf = co.addr?.state || f.state.value;
-  const ship = !city ? h('span', { class: 'muted' }, 'informe o CEP')
+  const ship = isPickup() ? h('span', { class: 'co-free' }, 'Sem frete 🤝')
+    : !city ? h('span', { class: 'muted' }, 'informe o CEP')
     : isFree(city, uf) ? h('span', { class: 'co-free' }, 'GRÁTIS 🎉') : h('span', { class: 'muted' }, 'a combinar');
   $('#coSummary').replaceChildren(
     h('ul', { class: 'co-items' }, lines.map(({ p, qty }) => h('li', {},
@@ -304,7 +306,7 @@ function renderSummary() {
       h('span', {}, brl(p.price_cents * qty))))),
     h('div', { class: 'co-totals' },
       h('div', {}, h('span', {}, 'Frete'), ship),
-      h('div', { class: 'co-total' }, h('span', {}, 'Total'), h('strong', {}, brl(subtotal), !city || !isFree(city, uf) ? h('small', {}, ' + frete') : null))));
+      h('div', { class: 'co-total' }, h('span', {}, 'Total'), h('strong', {}, brl(subtotal), !isPickup() && (!city || !isFree(city, uf)) ? h('small', {}, ' + frete') : null))));
 }
 
 function showManual(show, focus) {
@@ -367,6 +369,7 @@ function openCheckout() {
     if (saved.complement) { $('[data-extra="complement"]').hidden = false; $('[data-more="complement"]').hidden = true; }
   } catch { /* ignore */ }
   f.phone.value = maskPhone(f.phone.value); f.cep.value = maskCep(f.cep.value);
+  try { const sv = JSON.parse(localStorage.getItem('customer') || '{}'); if (!$('#coDelivery').hidden && sv.delivery) setDelivery(sv.delivery); } catch { /* ignore */ }
   showManual(false, false);
   if (onlyDigits(f.cep.value).length === 8 && !co.addr) lookupCep();
   renderSummary();
@@ -375,10 +378,23 @@ function openCheckout() {
   setTimeout(() => (['name', 'phone', 'cep', 'number'].map((n) => f[n]).find((i) => !i.value) || $('#placeOrder')).focus(), 50);
 }
 
+function setDelivery(v) {
+  co.delivery = v === 'retirada' ? 'retirada' : 'entrega';
+  const f = $('#checkoutForm');
+  f.querySelectorAll('[name=delivery]').forEach((r) => { r.checked = r.value === co.delivery; });
+  $('#coShip').hidden = isPickup();
+  $('#coPickupInfo').hidden = !isPickup();
+  f.querySelector('[data-more="complement"]').hidden = isPickup() || !f.querySelector('[data-extra="complement"]').hidden;
+  if (isPickup()) f.querySelector('[data-extra="complement"]').hidden = true;
+  f.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+  renderSummary();
+}
+
 function checkoutErrors(f) {
   const errs = [];
   if (f.name.value.trim().length < 3) errs.push([f.name, 'Informe seu nome']);
   if (onlyDigits(f.phone.value).length < 10) errs.push([f.phone, 'WhatsApp com DDD']);
+  if (isPickup()) return errs;   // retirada: só nome e WhatsApp
   if (onlyDigits(f.cep.value).length !== 8) errs.push([f.cep, 'CEP com 8 números']);
   else if (!co.addr && !co.manual) errs.push([f.cep, 'CEP válido']);
   if (!f.number.value.trim()) errs.push([f.number, 'Número da casa (ou "s/n")']);
@@ -391,7 +407,7 @@ async function placeOrder(ev) {
   ev.preventDefault();
   const f = ev.target;
   f.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
-  if (onlyDigits(f.cep.value).length === 8 && !co.addr && !co.manual) await lookupCep();
+  if (!isPickup() && onlyDigits(f.cep.value).length === 8 && !co.addr && !co.manual) await lookupCep();
   const errs = checkoutErrors(f);
   if (errs.length) {
     errs.forEach(([el]) => el.classList.add('invalid'));
@@ -404,6 +420,10 @@ async function placeOrder(ev) {
   customer.phone = maskPhone(customer.phone);
   customer.cep = maskCep(customer.cep);
   if (!co.manual && co.addr) Object.assign(customer, co.addr);
+  if (isPickup()) {
+    customer.delivery = 'retirada';
+    for (const k of ['cep', 'street', 'number', 'complement', 'district', 'city', 'state']) customer[k] = '';
+  } else customer.delivery = 'entrega';
   customer.state = String(customer.state || '').toUpperCase();
   try {
     const order = await db.rpc('place_order', {
@@ -411,7 +431,12 @@ async function placeOrder(ev) {
       p_items: cartLines().map(({ p, qty }) => ({ id: p.id, qty })),
     });
     const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, orderMessage(order, customer)) : null;
-    try { const { notes, ...keep } = customer; localStorage.setItem('customer', JSON.stringify(keep)); } catch {}
+    try {
+      const prev = JSON.parse(localStorage.getItem('customer') || '{}');
+      const { notes, ...keep } = customer;
+      // na retirada não apaga o endereço que o cliente já tinha salvo
+      localStorage.setItem('customer', JSON.stringify(isPickup() ? { ...prev, name: keep.name, phone: keep.phone, delivery: 'retirada' } : keep));
+    } catch {}
     f.notes.value = '';
     state.cart = {}; saveCart();
     $('#checkoutDialog').close();
@@ -432,7 +457,9 @@ function showDone(order, whatsappUrl) {
       h('h2', {}, 'Pedido recebido!'),
       h('p', {}, 'Guarde o código do seu pedido:'),
       h('p', { class: 'code' }, order.code),
-      h('p', { class: 'muted' }, order.free_shipping
+      h('p', { class: 'muted' }, order.delivery === 'retirada'
+        ? 'Vamos conferir o estoque e combinar o local e o horário da retirada com você pelo WhatsApp.'
+        : order.free_shipping
         ? 'Seu frete é GRÁTIS. Vamos conferir o estoque e confirmar o pedido com você.'
         : 'Vamos conferir o estoque, calcular o frete e te responder com o valor total.'),
       whatsappUrl ? h('a', { class: 'btn whatsapp block', href: whatsappUrl, target: '_blank', rel: 'noopener' }, 'Enviar pedido pelo WhatsApp') : null,
@@ -464,10 +491,10 @@ async function lookupOrder(ev) {
     const o = await db.rpc('lookup_order', { p_code: d.code, p_phone: d.phone });
     out.replaceChildren(h('div', { class: 'card order-view' },
       h('div', { class: 'order-top' }, h('strong', { class: 'code sm' }, o.code), h('span', { class: `status s-${o.status}` }, STATUS_LABEL[o.status] || o.status)),
-      h('p', { class: 'muted small' }, `Feito em ${formatDate(o.created_at)} · Entrega em ${o.city}/${o.state}`),
+      h('p', { class: 'muted small' }, `Feito em ${formatDate(o.created_at)} · ${o.delivery === 'retirada' ? 'Retirada em mãos' : `Entrega em ${o.city}/${o.state}`}`),
       h('ul', { class: 'order-items' }, o.items.map((i) => h('li', {}, h('span', {}, `${i.qty}× ${i.name}`), h('span', {}, brl(i.qty * i.price_cents))))),
       h('div', { class: 'sum' }, h('span', {}, 'Subtotal'), h('span', {}, brl(o.subtotal_cents))),
-      h('div', { class: 'sum' }, h('span', {}, 'Frete'), h('span', {}, o.free_shipping ? 'Grátis' : o.shipping_cents == null ? 'a calcular' : brl(o.shipping_cents))),
+      h('div', { class: 'sum' }, h('span', {}, 'Frete'), h('span', {}, o.delivery === 'retirada' ? 'Retirada em mãos' : o.free_shipping ? 'Grátis' : o.shipping_cents == null ? 'a calcular' : brl(o.shipping_cents))),
       h('div', { class: 'sum big' }, h('span', {}, 'Total'), h('strong', {}, o.total_cents == null ? '—' : brl(o.total_cents))),
       o.admin_note ? h('p', { class: 'notice' }, o.admin_note) : null));
   } catch (e) { out.replaceChildren(h('p', { class: 'empty' }, e.message)); }
@@ -536,6 +563,9 @@ async function init() {
   const f = $('#checkoutForm');
   f.addEventListener('submit', placeOrder);
   f.phone.addEventListener('input', () => { f.phone.value = maskPhone(f.phone.value); });
+  f.querySelectorAll('[name=delivery]').forEach((r) => r.addEventListener('change', () => setDelivery(r.value)));
+  // a opção de retirada só aparece depois que o banco foi atualizado (atualizacao-retirada.sql)
+  if (configured) db.rpc('store_features').then((ft) => { $('#coDelivery').hidden = !ft?.retirada; }, () => {});
   f.cep.addEventListener('input', () => {
     f.cep.value = maskCep(f.cep.value);
     if (onlyDigits(f.cep.value).length === 8) lookupCep();

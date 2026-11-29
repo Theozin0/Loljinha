@@ -11,11 +11,11 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://gwigbteuyuaucjabajrk.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://gwigbteuyuaucjabajrk.supabase.co">
-  <link rel="stylesheet" href="style.css?v=20261129-2045">
-  <link rel="modulepreload" href="config.js?v=20261129-2045">
-  <link rel="modulepreload" href="common.js?v=20261129-2045">
-  <link rel="modulepreload" href="theme.js?v=20261129-2045">
-  <script type="module" src="app.js?v=20261129-2045"></script>
+  <link rel="stylesheet" href="style.css?v=20261129-2100">
+  <link rel="modulepreload" href="config.js?v=20261129-2100">
+  <link rel="modulepreload" href="common.js?v=20261129-2100">
+  <link rel="modulepreload" href="theme.js?v=20261129-2100">
+  <script type="module" src="app.js?v=20261129-2100"></script>
 </head>
 <body data-page="loja">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -169,9 +169,15 @@
 
       <div class="co-summary" id="coSummary"></div>
 
+      <div class="co-delivery" id="coDelivery" hidden role="radiogroup" aria-label="Como você quer receber?">
+        <label class="co-opt"><input type="radio" name="delivery" value="entrega" checked><span><b>🚚 Receber em casa</b><small>Grátis em Jundiaí e Várzea</small></span></label>
+        <label class="co-opt"><input type="radio" name="delivery" value="retirada"><span><b>🤝 Retirar em mãos</b><small>Jundiaí e Várzea Paulista</small></span></label>
+      </div>
+
       <div class="co-fields">
         <label>Seu nome<input name="name" required minlength="3" maxlength="100" autocomplete="name" placeholder="Como podemos te chamar?"></label>
         <label>WhatsApp<input name="phone" required inputmode="tel" maxlength="16" autocomplete="tel-national" placeholder="(11) 91234-5678"></label>
+        <div class="co-ship" id="coShip">
         <div class="co-row">
           <label>CEP<input name="cep" required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="00000-000"></label>
           <label>Número<input name="number" required maxlength="20" inputmode="text" autocomplete="address-line2" placeholder="123"></label>
@@ -190,6 +196,9 @@
             <label class="co-uf">UF<input name="state" maxlength="2" autocomplete="address-level1"></label>
           </div>
         </div>
+
+        </div>
+        <p class="co-pickup-info" id="coPickupInfo" hidden>🤝 Depois de enviar, combinamos o local e o horário da retirada pelo WhatsApp.</p>
 
         <div class="co-extras">
           <button type="button" class="co-more" data-more="complement">+ Complemento (apto, bloco…)</button>

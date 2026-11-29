@@ -1,6 +1,6 @@
 // Utilidades compartilhadas + cliente mínimo do Supabase (sem bibliotecas externas).
 // Todo texto entra na página via textContent — nunca innerHTML com dados.
-import { CONFIG } from './config.js?v=20261129-2045';
+import { CONFIG } from './config.js?v=20261129-2100';
 
 export { CONFIG };
 // aceita a URL com ou sem /rest/v1 no final
@@ -73,15 +73,16 @@ export const waLink = (phone, text) => `https://wa.me/${waPhone(phone)}${text ? 
 
 /** Mensagem do pedido enviada ao lojista */
 export function orderMessage(o, c) {
+  const pickup = (o.delivery || c.delivery) === 'retirada';
   const lines = [
     `*Novo pedido ${o.code}* — ${CONFIG.storeName}`, '',
     ...o.items.map((i) => `• ${i.qty}x ${i.name}${i.detail ? ` (${i.detail})` : ''} — ${brl(i.price_cents * i.qty)}`), '',
     `Subtotal: ${brl(o.subtotal_cents)}`,
-    `Frete: ${o.free_shipping ? 'GRÁTIS (Jundiaí/Várzea Paulista)' : 'a calcular pelo lojista'}`, '',
+    pickup ? 'Entrega: 🤝 *Retirar em mãos* (combinar local e horário)' : `Frete: ${o.free_shipping ? 'GRÁTIS (Jundiaí/Várzea Paulista)' : 'a calcular pelo lojista'}`, '',
     `*Cliente:* ${c.customer_name || c.name}`,
     `Telefone: ${c.phone}${c.email ? ` | E-mail: ${c.email}` : ''}`,
-    `Endereço: ${c.street}, ${c.number}${c.complement ? ` - ${c.complement}` : ''} — ${c.district}, ${c.city}/${c.state} — CEP ${c.cep}`,
-  ];
+    pickup ? null : `Endereço: ${c.street}, ${c.number}${c.complement ? ` - ${c.complement}` : ''} — ${c.district}, ${c.city}/${c.state} — CEP ${c.cep}`,
+  ].filter((l) => l !== null);
   if (c.notes) lines.push(`Obs.: ${c.notes}`);
   return lines.join('\n');
 }
