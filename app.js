@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, shortOrderMessage, waLink } from './common.js?v=20261129-2110';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2110';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, shortOrderMessage, waLink } from './common.js?v=20261129-2115';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2115';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -414,14 +414,10 @@ async function placeOrder(ev) {
     errs[0][0].focus();
     return toast(`Falta: ${errs.map(([, m]) => m).join(', ')}`, 'warn');
   }
-  // o cliente escolhe: só solicitar, ou solicitar e já confirmar pelo WhatsApp
-  const viaWa = ev.submitter?.id === 'placeOrderWa' && !!CONFIG.storeWhatsapp;
-  // abre a aba já no clique (senão o navegador bloqueia por ser "pop-up")
-  const waWin = viaWa ? window.open('', '_blank') : null;
-  const btns = [$('#placeOrder'), $('#placeOrderWa')];
-  const labels = btns.map((b) => b.innerHTML);
-  btns.forEach((b) => { b.disabled = true; });
-  (viaWa ? $('#placeOrderWa') : $('#placeOrder')).lastChild.textContent = ' Enviando…';
+  // abre a aba do WhatsApp já no clique (senão o navegador bloqueia por ser "pop-up")
+  const waWin = CONFIG.storeWhatsapp ? window.open('', '_blank') : null;
+  const btn = $('#placeOrder');
+  btn.disabled = true; btn.textContent = 'Enviando…';
   const customer = Object.fromEntries(new FormData(f));
   customer.phone = maskPhone(customer.phone);
   customer.cep = maskCep(customer.cep);
@@ -446,35 +442,46 @@ async function placeOrder(ev) {
     f.notes.value = '';
     state.cart = {}; saveCart();
     $('#checkoutDialog').close();
-    showDone(order, whatsappUrl, viaWa, customer);
+    showDone(order, whatsappUrl, customer);
     if (waWin) { try { waWin.opener = null; waWin.location.href = whatsappUrl; } catch { /* usa o botão da tela final */ } }
     loadProducts();
   } catch (e) {
     toast(e.message, 'err');
     if (/estoque|disponível/i.test(e.message)) loadProducts();
     waWin?.close();
-  } finally { btns.forEach((b, k) => { b.disabled = false; b.innerHTML = labels[k]; }); }
+  } finally { btn.disabled = false; btn.textContent = 'Finalizar'; }
 }
 
-function showDone(order, whatsappUrl, viaWa, customer = {}) {
+function showDone(order, whatsappUrl, customer = {}) {
   const dlg = $('#doneDialog');
+  const last4 = String(customer.phone || '').replace(/\D/g, '').slice(-4);
+  const copyBtn = h('button', { type: 'button', class: 'code code-copy', title: 'Toque para copiar', onclick: () => {
+    navigator.clipboard?.writeText(order.code).then(() => toast('Código copiado'), () => {});
+  } }, order.code);
   dlg.replaceChildren(
     h('div', { class: 'done' },
       h('div', { class: 'done-icon' }, '✓'),
-      h('h2', {}, 'Pedido recebido!'),
-      h('p', {}, 'Guarde o código do seu pedido:'),
-      h('p', { class: 'code' }, order.code),
+      h('h2', {}, 'Pedido solicitado!'),
       h('p', { class: 'muted' }, order.delivery === 'retirada'
         ? 'Vamos conferir o estoque e combinar o local e o horário da retirada com você pelo WhatsApp.'
         : order.free_shipping
-        ? 'Seu frete é GRÁTIS. Vamos conferir o estoque e confirmar o pedido com você.'
-        : 'Vamos conferir o estoque, calcular o frete e te responder com o valor total.'),
-      viaWa
-        ? h('p', { class: 'small muted' }, 'Abrimos o WhatsApp com a mensagem pronta — é só tocar em enviar. Não abriu? Use o botão abaixo.')
-        : h('p', { class: 'small' }, `Vamos te chamar no WhatsApp ${customer.phone || ''} para confirmar. 😊`),
-      whatsappUrl ? h('a', { class: `btn ${viaWa ? 'whatsapp' : 'whatsapp-outline'} block`, href: whatsappUrl, target: '_blank', rel: 'noopener' },
-        viaWa ? 'Abrir WhatsApp' : 'Quer agilizar? Confirmar pelo WhatsApp') : null,
-      h('button', { class: 'btn ghost block', onclick: () => { dlg.close(); location.hash = 'pedido'; } }, 'Acompanhar pedido')));
+        ? 'Seu frete é GRÁTIS. Vamos conferir o estoque e confirmar o pedido com você pelo WhatsApp.'
+        : 'Vamos conferir o estoque, calcular o frete e te responder pelo WhatsApp com o valor total.'),
+      h('div', { class: 'done-help' },
+        h('p', { class: 'done-help-title' }, '📦 Como consultar seu pedido'),
+        h('ol', {},
+          h('li', {}, 'Toque em ', h('b', {}, 'Meu pedido'), ' no menu da loja'),
+          h('li', {}, 'Digite o código ', copyBtn),
+          h('li', {}, 'e os 4 últimos números do seu WhatsApp', last4 ? [': ', h('b', {}, last4)] : '')),
+        h('p', { class: 'small muted' }, 'Lá você vê se o pedido foi confirmado, o valor do frete e o total.')),
+      whatsappUrl ? h('a', { class: 'btn whatsapp block', href: whatsappUrl, target: '_blank', rel: 'noopener' }, 'Enviar pedido pelo WhatsApp') : null,
+      whatsappUrl ? h('p', { class: 'small muted' }, 'Se o WhatsApp não abriu sozinho, toque no botão acima.') : null,
+      h('button', { class: 'btn ghost block', onclick: () => {
+        dlg.close(); location.hash = 'pedido';
+        const lf = $('#lookupForm');
+        lf.code.value = order.code; if (last4) lf.phone.value = last4;
+        if (last4) lf.requestSubmit();
+      } }, 'Acompanhar pedido agora')));
   dlg.showModal();
 }
 
@@ -573,7 +580,6 @@ async function init() {
   const f = $('#checkoutForm');
   f.addEventListener('submit', placeOrder);
   f.phone.addEventListener('input', () => { f.phone.value = maskPhone(f.phone.value); });
-  $('#placeOrderWa').hidden = !CONFIG.storeWhatsapp;
   f.querySelectorAll('[name=delivery]').forEach((r) => r.addEventListener('change', () => setDelivery(r.value)));
   // a opção de retirada só aparece depois que o banco foi atualizado (atualizacao-retirada.sql)
   if (configured) db.rpc('store_features').then((ft) => { $('#coDelivery').hidden = !ft?.retirada; }, () => {});
