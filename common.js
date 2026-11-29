@@ -1,6 +1,6 @@
 // Utilidades compartilhadas + cliente mínimo do Supabase (sem bibliotecas externas).
 // Todo texto entra na página via textContent — nunca innerHTML com dados.
-import { CONFIG } from './config.js?v=20261129-2100';
+import { CONFIG } from './config.js?v=20261129-2105';
 
 export { CONFIG };
 // aceita a URL com ou sem /rest/v1 no final
@@ -72,6 +72,29 @@ export const waPhone = (phone) => { const d = String(phone).replace(/\D/g, ''); 
 export const waLink = (phone, text) => `https://wa.me/${waPhone(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 
 /** Mensagem do pedido enviada ao lojista */
+/** Mensagem curta e simpática que o CLIENTE envia pelo WhatsApp (os detalhes ficam no painel). */
+export function shortOrderMessage(o, c) {
+  const first = String(c.customer_name || c.name || '').trim().split(/\s+/)[0];
+  const pickup = (o.delivery || c.delivery) === 'retirada';
+  const MAX = 5, items = o.items.slice(0, MAX);
+  const more = o.items.length - items.length;
+  const total = o.subtotal_cents;
+  const entrega = pickup ? '🤝 Vou retirar em mãos'
+    : o.free_shipping ? '🚚 Entrega com frete grátis' : '🚚 Entrega (aguardo o valor do frete)';
+  return [
+    `Oi! 😊 Acabei de fazer o pedido *${o.code}* no site da ${CONFIG.storeName}:`,
+    '',
+    ...items.map((i) => `• ${i.qty > 1 ? `${i.qty}x ` : ''}${i.name}`),
+    ...(more > 0 ? [`• e mais ${more} ${more === 1 ? 'item' : 'itens'}`] : []),
+    '',
+    `💰 ${brl(total)}${!pickup && !o.free_shipping ? ' + frete' : ''}`,
+    entrega,
+    '',
+    first ? `Sou ${first}. Fico no aguardo da confirmação!` : 'Fico no aguardo da confirmação!',
+  ].join('\n');
+}
+
+/** Mensagem completa (endereço, telefone etc.) — usada no painel em "Copiar pedido". */
 export function orderMessage(o, c) {
   const pickup = (o.delivery || c.delivery) === 'retirada';
   const lines = [

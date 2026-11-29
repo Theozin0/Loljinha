@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2100';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2100';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, shortOrderMessage, waLink } from './common.js?v=20261129-2105';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2105';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -430,7 +430,7 @@ async function placeOrder(ev) {
       p_customer: customer,
       p_items: cartLines().map(({ p, qty }) => ({ id: p.id, qty })),
     });
-    const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, orderMessage(order, customer)) : null;
+    const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, shortOrderMessage(order, customer)) : null;
     try {
       const prev = JSON.parse(localStorage.getItem('customer') || '{}');
       const { notes, ...keep } = customer;
