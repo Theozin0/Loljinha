@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2035';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2035';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2045';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2045';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -276,51 +276,135 @@ function openCart(open) {
 }
 
 // ---------- Checkout
-function updateShippingInfo() {
+// ---------- Checkout simplificado: nome, WhatsApp, CEP e número
+const co = { addr: null, cepDone: '', manual: false };
+const onlyDigits = (v) => String(v || '').replace(/\D/g, '');
+function maskPhone(v) {
+  const d = onlyDigits(v).slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+const maskCep = (v) => { const d = onlyDigits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
+
+function isFree(city, uf) { return FREE.includes(norm(city)) && norm(uf) === 'sp'; }
+
+function renderSummary() {
+  const lines = cartLines();
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.p.price_cents, 0);
   const f = $('#checkoutForm');
-  const city = norm(f.city.value), uf = norm(f.state.value);
-  const box = $('#shippingInfo');
-  if (!city) { box.className = 'shipping-info'; box.textContent = ''; return; }
-  if (FREE.includes(city) && uf === 'sp') { box.className = 'shipping-info free'; box.textContent = '🎉 Frete GRÁTIS para sua cidade!'; }
-  else { box.className = 'shipping-info'; box.textContent = 'O valor do frete será informado pelo lojista na confirmação do pedido.'; }
+  const city = co.addr?.city || f.city.value, uf = co.addr?.state || f.state.value;
+  const ship = !city ? h('span', { class: 'muted' }, 'informe o CEP')
+    : isFree(city, uf) ? h('span', { class: 'co-free' }, 'GRÁTIS 🎉') : h('span', { class: 'muted' }, 'a combinar');
+  $('#coSummary').replaceChildren(
+    h('ul', { class: 'co-items' }, lines.map(({ p, qty }) => h('li', {},
+      productImage(p, 'co-thumb'),
+      h('span', { class: 'co-name' }, qty > 1 ? `${qty}× ` : '', p.name),
+      h('span', {}, brl(p.price_cents * qty))))),
+    h('div', { class: 'co-totals' },
+      h('div', {}, h('span', {}, 'Frete'), ship),
+      h('div', { class: 'co-total' }, h('span', {}, 'Total'), h('strong', {}, brl(subtotal), !city || !isFree(city, uf) ? h('small', {}, ' + frete') : null))));
+}
+
+function showManual(show, focus) {
+  co.manual = show;
+  $('#coManual').hidden = !show;
+  const f = $('#checkoutForm');
+  for (const n of ['street', 'district', 'city', 'state']) f[n].required = show;
+  if (show && co.addr) { f.street.value ||= co.addr.street; f.district.value ||= co.addr.district; f.city.value ||= co.addr.city; f.state.value ||= co.addr.state; }
+  if (show && focus) (f.street.value ? f.number : f.street).focus();
+  renderAddress(); renderSummary();
+}
+function renderAddress() {
+  const box = $('#coAddress');
+  if (!co.addr || co.manual) { box.hidden = true; return; }
+  const a = co.addr;
+  box.hidden = false;
+  box.replaceChildren(
+    h('span', { class: 'co-pin', 'aria-hidden': 'true' }, '📍'),
+    h('span', { class: 'co-addr-text' }, a.street ? `${a.street}, ${a.district} — ` : '', h('b', {}, `${a.city}/${a.state}`),
+      isFree(a.city, a.state) ? h('span', { class: 'co-free-tag' }, 'Frete grátis') : null),
+    h('button', { type: 'button', class: 'link', onclick: () => showManual(true, true) }, 'corrigir'));
 }
 
 async function lookupCep() {
   const f = $('#checkoutForm');
-  const cep = f.cep.value.replace(/\D/g, '');
-  if (cep.length !== 8) return;
-  f.cep.value = `${cep.slice(0, 5)}-${cep.slice(5)}`;
+  const cep = onlyDigits(f.cep.value);
+  if (cep.length !== 8 || cep === co.cepDone) return;
+  co.cepDone = cep;
+  const box = $('#coAddress');
+  box.hidden = false; box.replaceChildren(h('span', { class: 'muted' }, 'Buscando endereço…'));
   try {
     const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
     const d = await r.json();
-    if (d.erro) return toast('CEP não encontrado — preencha o endereço manualmente.', 'warn');
-    if (d.logradouro) f.street.value = d.logradouro;
-    if (d.bairro) f.district.value = d.bairro;
-    f.city.value = d.localidade || f.city.value;
-    f.state.value = d.uf || f.state.value;
-    updateShippingInfo();
-    (d.logradouro ? f.number : f.street).focus();
-  } catch { /* sem internet para ViaCEP: preenchimento manual */ }
+    if (onlyDigits(f.cep.value) !== cep) return;            // o cliente já mudou o CEP
+    if (d.erro) throw new Error('nao encontrado');
+    co.addr = { street: d.logradouro || '', district: d.bairro || '', city: d.localidade || '', state: d.uf || '' };
+    for (const k of ['street', 'district', 'city', 'state']) f[k === 'street' ? 'street' : k].value = co.addr[k];
+    // CEP de cidade inteira (sem rua): pede só rua e bairro
+    showManual(!co.addr.street || !co.addr.district, false);
+    if (!co.manual) f.number.focus();
+  } catch {
+    co.addr = null;
+    box.replaceChildren(h('span', { class: 'co-warn' }, 'Não achamos esse CEP. Confira o número ou preencha o endereço abaixo.'));
+    showManual(true, false); box.hidden = false;
+  }
 }
 
 function openCheckout() {
   const lines = cartLines();
   if (!lines.length) return;
-  $('#checkoutSubtotal').textContent = brl(lines.reduce((s, l) => s + l.qty * l.p.price_cents, 0));
   const f = $('#checkoutForm');
-  try { const saved = JSON.parse(localStorage.getItem('customer') || '{}'); for (const [k, v] of Object.entries(saved)) if (f[k] && !f[k].value) f[k].value = v; } catch {}
-  updateShippingInfo();
+  try {
+    const saved = JSON.parse(localStorage.getItem('customer') || '{}');
+    for (const k of ['name', 'phone', 'cep', 'number', 'complement']) if (saved[k] && !f[k].value) f[k].value = saved[k];
+    if (saved.street && onlyDigits(saved.cep) === onlyDigits(f.cep.value)) {
+      co.addr = { street: saved.street, district: saved.district, city: saved.city, state: saved.state };
+      co.cepDone = onlyDigits(saved.cep);
+      for (const k of ['street', 'district', 'city', 'state']) f[k].value = saved[k] || '';
+    }
+    if (saved.complement) { $('[data-extra="complement"]').hidden = false; $('[data-more="complement"]').hidden = true; }
+  } catch { /* ignore */ }
+  f.phone.value = maskPhone(f.phone.value); f.cep.value = maskCep(f.cep.value);
+  showManual(false, false);
+  if (onlyDigits(f.cep.value).length === 8 && !co.addr) lookupCep();
+  renderSummary();
   openCart(false);
   $('#checkoutDialog').showModal();
+  setTimeout(() => (['name', 'phone', 'cep', 'number'].map((n) => f[n]).find((i) => !i.value) || $('#placeOrder')).focus(), 50);
+}
+
+function checkoutErrors(f) {
+  const errs = [];
+  if (f.name.value.trim().length < 3) errs.push([f.name, 'Informe seu nome']);
+  if (onlyDigits(f.phone.value).length < 10) errs.push([f.phone, 'WhatsApp com DDD']);
+  if (onlyDigits(f.cep.value).length !== 8) errs.push([f.cep, 'CEP com 8 números']);
+  else if (!co.addr && !co.manual) errs.push([f.cep, 'CEP válido']);
+  if (!f.number.value.trim()) errs.push([f.number, 'Número da casa (ou "s/n")']);
+  if (co.manual) for (const [n, m] of [['street', 'Rua'], ['district', 'Bairro'], ['city', 'Cidade'], ['state', 'UF']])
+    if (!f[n].value.trim()) errs.push([f[n], m]);
+  return errs;
 }
 
 async function placeOrder(ev) {
   ev.preventDefault();
   const f = ev.target;
-  if (!f.reportValidity()) return;
+  f.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+  if (onlyDigits(f.cep.value).length === 8 && !co.addr && !co.manual) await lookupCep();
+  const errs = checkoutErrors(f);
+  if (errs.length) {
+    errs.forEach(([el]) => el.classList.add('invalid'));
+    errs[0][0].focus();
+    return toast(`Falta: ${errs.map(([, m]) => m).join(', ')}`, 'warn');
+  }
   const btn = $('#placeOrder');
   btn.disabled = true; btn.textContent = 'Enviando…';
   const customer = Object.fromEntries(new FormData(f));
+  customer.phone = maskPhone(customer.phone);
+  customer.cep = maskCep(customer.cep);
+  if (!co.manual && co.addr) Object.assign(customer, co.addr);
+  customer.state = String(customer.state || '').toUpperCase();
   try {
     const order = await db.rpc('place_order', {
       p_customer: customer,
@@ -328,6 +412,7 @@ async function placeOrder(ev) {
     });
     const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, orderMessage(order, customer)) : null;
     try { const { notes, ...keep } = customer; localStorage.setItem('customer', JSON.stringify(keep)); } catch {}
+    f.notes.value = '';
     state.cart = {}; saveCart();
     $('#checkoutDialog').close();
     showDone(order, whatsappUrl);
@@ -450,10 +535,19 @@ async function init() {
 
   const f = $('#checkoutForm');
   f.addEventListener('submit', placeOrder);
+  f.phone.addEventListener('input', () => { f.phone.value = maskPhone(f.phone.value); });
+  f.cep.addEventListener('input', () => {
+    f.cep.value = maskCep(f.cep.value);
+    if (onlyDigits(f.cep.value).length === 8) lookupCep();
+    else if (co.addr) { co.addr = null; co.cepDone = ''; showManual(false, false); }
+  });
   f.cep.addEventListener('blur', lookupCep);
-  f.cep.addEventListener('input', () => { if (f.cep.value.replace(/\D/g, '').length === 8) lookupCep(); });
-  f.city.addEventListener('input', updateShippingInfo);
-  f.state.addEventListener('input', updateShippingInfo);
+  for (const n of ['city', 'state']) f[n].addEventListener('input', renderSummary);
+  f.addEventListener('input', (e) => e.target.classList.remove('invalid'));
+  f.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => {
+    const box = f.querySelector(`[data-extra="${b.dataset.more}"]`);
+    box.hidden = false; b.hidden = true; box.querySelector('input, textarea').focus();
+  }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 

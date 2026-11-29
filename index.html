@@ -11,11 +11,11 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://gwigbteuyuaucjabajrk.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://gwigbteuyuaucjabajrk.supabase.co">
-  <link rel="stylesheet" href="style.css?v=20261129-2035">
-  <link rel="modulepreload" href="config.js?v=20261129-2035">
-  <link rel="modulepreload" href="common.js?v=20261129-2035">
-  <link rel="modulepreload" href="theme.js?v=20261129-2035">
-  <script type="module" src="app.js?v=20261129-2035"></script>
+  <link rel="stylesheet" href="style.css?v=20261129-2045">
+  <link rel="modulepreload" href="config.js?v=20261129-2045">
+  <link rel="modulepreload" href="common.js?v=20261129-2045">
+  <link rel="modulepreload" href="theme.js?v=20261129-2045">
+  <script type="module" src="app.js?v=20261129-2045"></script>
 </head>
 <body data-page="loja">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -163,26 +163,44 @@
   <dialog id="productDialog" class="dialog"></dialog>
 
   <!-- CHECKOUT -->
-  <dialog id="checkoutDialog" class="dialog wide">
-    <form id="checkoutForm" class="form" method="dialog">
-      <div class="dialog-head"><h2>Finalizar compra</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
-      <p class="notice">Nenhum pagamento é feito no site. Você envia o pedido, nós confirmamos a disponibilidade e o valor do frete pelo WhatsApp.</p>
-      <div class="grid-2">
-        <label class="span-2">Nome completo<input name="name" required minlength="3" maxlength="100" autocomplete="name"></label>
-        <label>WhatsApp (com DDD)<input name="phone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(11) 91234-5678"></label>
-        <label>E-mail <small>(opcional)</small><input name="email" type="email" maxlength="120" autocomplete="email"></label>
-        <label>CEP<input name="cep" required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="13200-000"></label>
-        <label>Cidade<input name="city" required maxlength="80" autocomplete="address-level2"></label>
-        <label class="span-2">Rua<input name="street" required maxlength="150" autocomplete="address-line1"></label>
-        <label>Número<input name="number" required maxlength="20"></label>
-        <label>Complemento<input name="complement" maxlength="80" autocomplete="address-line2"></label>
-        <label>Bairro<input name="district" required maxlength="80"></label>
-        <label>Estado (UF)<input name="state" required maxlength="2" autocomplete="address-level1" placeholder="SP"></label>
-        <label class="span-2">Observações<textarea name="notes" rows="2" maxlength="500" placeholder="Preferência de entrega, retirada etc."></textarea></label>
+  <dialog id="checkoutDialog" class="dialog checkout-dialog">
+    <form id="checkoutForm" class="form" method="dialog" novalidate>
+      <div class="dialog-head"><h2>Finalizar pedido</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+
+      <div class="co-summary" id="coSummary"></div>
+
+      <div class="co-fields">
+        <label>Seu nome<input name="name" required minlength="3" maxlength="100" autocomplete="name" placeholder="Como podemos te chamar?"></label>
+        <label>WhatsApp<input name="phone" required inputmode="tel" maxlength="16" autocomplete="tel-national" placeholder="(11) 91234-5678"></label>
+        <div class="co-row">
+          <label>CEP<input name="cep" required inputmode="numeric" maxlength="9" autocomplete="postal-code" placeholder="00000-000"></label>
+          <label>Número<input name="number" required maxlength="20" inputmode="text" autocomplete="address-line2" placeholder="123"></label>
+        </div>
+        <a class="co-nocep" href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>
+
+        <!-- endereço encontrado pelo CEP: o cliente só confere -->
+        <div class="co-address" id="coAddress" hidden aria-live="polite"></div>
+
+        <!-- só aparece se o CEP não trouxer tudo ou o cliente quiser corrigir -->
+        <div class="co-manual" id="coManual" hidden>
+          <label>Rua<input name="street" maxlength="150" autocomplete="address-line1"></label>
+          <div class="co-row">
+            <label>Bairro<input name="district" maxlength="80"></label>
+            <label>Cidade<input name="city" maxlength="80" autocomplete="address-level2"></label>
+            <label class="co-uf">UF<input name="state" maxlength="2" autocomplete="address-level1"></label>
+          </div>
+        </div>
+
+        <div class="co-extras">
+          <button type="button" class="co-more" data-more="complement">+ Complemento (apto, bloco…)</button>
+          <button type="button" class="co-more" data-more="notes">+ Observação</button>
+        </div>
+        <label data-extra="complement" hidden>Complemento<input name="complement" maxlength="80" placeholder="Apto 12, bloco B"></label>
+        <label data-extra="notes" hidden>Observação<textarea name="notes" rows="2" maxlength="500" placeholder="Ex.: prefiro combinar a retirada"></textarea></label>
       </div>
-      <div id="shippingInfo" class="shipping-info"></div>
-      <div class="sum big"><span>Subtotal</span><strong id="checkoutSubtotal"></strong></div>
-      <button class="btn primary block" id="placeOrder">Enviar pedido</button>
+
+      <button class="btn primary block co-submit" id="placeOrder">Enviar pedido</button>
+      <p class="co-foot">🔒 Nada é cobrado aqui. Confirmamos o pedido e o frete com você pelo WhatsApp.</p>
     </form>
   </dialog>
 
