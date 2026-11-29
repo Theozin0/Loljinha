@@ -617,3 +617,10 @@ html, body { overflow-x: clip; }
 .co-ship { display: grid; gap: .7rem; }
 .co-pickup-info { margin: 0; padding: .6rem .75rem; border-radius: 12px; background: color-mix(in srgb, var(--navy-2) 8%, var(--card)); font-size: var(--step--1); }
 .pickup-tag { font-weight: 700; color: var(--link, var(--navy-2)); }
+
+/* Botões de finalizar: solicitar / solicitar + WhatsApp */
+.co-actions { display: grid; gap: .5rem; }
+.btn.whatsapp-outline { background: transparent; color: #128c4a; border: 2px solid #25d366; min-height: 48px; }
+.btn.whatsapp-outline:hover { background: color-mix(in srgb, #25d366 10%, transparent); }
+.theme-dark .btn.whatsapp-outline { color: #4ade80; }
+.btn.whatsapp svg, .btn.whatsapp-outline svg { flex: none; }

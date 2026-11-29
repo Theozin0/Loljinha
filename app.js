@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, shortOrderMessage, waLink } from './common.js?v=20261129-2105';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2105';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, shortOrderMessage, waLink } from './common.js?v=20261129-2110';
+import { loadTheme, applyTheme } from './theme.js?v=20261129-2110';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
@@ -414,8 +414,14 @@ async function placeOrder(ev) {
     errs[0][0].focus();
     return toast(`Falta: ${errs.map(([, m]) => m).join(', ')}`, 'warn');
   }
-  const btn = $('#placeOrder');
-  btn.disabled = true; btn.textContent = 'Enviando…';
+  // o cliente escolhe: só solicitar, ou solicitar e já confirmar pelo WhatsApp
+  const viaWa = ev.submitter?.id === 'placeOrderWa' && !!CONFIG.storeWhatsapp;
+  // abre a aba já no clique (senão o navegador bloqueia por ser "pop-up")
+  const waWin = viaWa ? window.open('', '_blank') : null;
+  const btns = [$('#placeOrder'), $('#placeOrderWa')];
+  const labels = btns.map((b) => b.innerHTML);
+  btns.forEach((b) => { b.disabled = true; });
+  (viaWa ? $('#placeOrderWa') : $('#placeOrder')).lastChild.textContent = ' Enviando…';
   const customer = Object.fromEntries(new FormData(f));
   customer.phone = maskPhone(customer.phone);
   customer.cep = maskCep(customer.cep);
@@ -440,16 +446,17 @@ async function placeOrder(ev) {
     f.notes.value = '';
     state.cart = {}; saveCart();
     $('#checkoutDialog').close();
-    showDone(order, whatsappUrl);
-    if (whatsappUrl) window.open(whatsappUrl, '_blank', 'noopener');
+    showDone(order, whatsappUrl, viaWa, customer);
+    if (waWin) { try { waWin.opener = null; waWin.location.href = whatsappUrl; } catch { /* usa o botão da tela final */ } }
     loadProducts();
   } catch (e) {
     toast(e.message, 'err');
     if (/estoque|disponível/i.test(e.message)) loadProducts();
-  } finally { btn.disabled = false; btn.textContent = 'Enviar pedido'; }
+    waWin?.close();
+  } finally { btns.forEach((b, k) => { b.disabled = false; b.innerHTML = labels[k]; }); }
 }
 
-function showDone(order, whatsappUrl) {
+function showDone(order, whatsappUrl, viaWa, customer = {}) {
   const dlg = $('#doneDialog');
   dlg.replaceChildren(
     h('div', { class: 'done' },
@@ -462,8 +469,11 @@ function showDone(order, whatsappUrl) {
         : order.free_shipping
         ? 'Seu frete é GRÁTIS. Vamos conferir o estoque e confirmar o pedido com você.'
         : 'Vamos conferir o estoque, calcular o frete e te responder com o valor total.'),
-      whatsappUrl ? h('a', { class: 'btn whatsapp block', href: whatsappUrl, target: '_blank', rel: 'noopener' }, 'Enviar pedido pelo WhatsApp') : null,
-      whatsappUrl ? h('p', { class: 'small muted' }, 'Se o WhatsApp não abriu sozinho, toque no botão acima para nos enviar o pedido.') : null,
+      viaWa
+        ? h('p', { class: 'small muted' }, 'Abrimos o WhatsApp com a mensagem pronta — é só tocar em enviar. Não abriu? Use o botão abaixo.')
+        : h('p', { class: 'small' }, `Vamos te chamar no WhatsApp ${customer.phone || ''} para confirmar. 😊`),
+      whatsappUrl ? h('a', { class: `btn ${viaWa ? 'whatsapp' : 'whatsapp-outline'} block`, href: whatsappUrl, target: '_blank', rel: 'noopener' },
+        viaWa ? 'Abrir WhatsApp' : 'Quer agilizar? Confirmar pelo WhatsApp') : null,
       h('button', { class: 'btn ghost block', onclick: () => { dlg.close(); location.hash = 'pedido'; } }, 'Acompanhar pedido')));
   dlg.showModal();
 }
@@ -563,6 +573,7 @@ async function init() {
   const f = $('#checkoutForm');
   f.addEventListener('submit', placeOrder);
   f.phone.addEventListener('input', () => { f.phone.value = maskPhone(f.phone.value); });
+  $('#placeOrderWa').hidden = !CONFIG.storeWhatsapp;
   f.querySelectorAll('[name=delivery]').forEach((r) => r.addEventListener('change', () => setDelivery(r.value)));
   // a opção de retirada só aparece depois que o banco foi atualizado (atualizacao-retirada.sql)
   if (configured) db.rpc('store_features').then((ft) => { $('#coDelivery').hidden = !ft?.retirada; }, () => {});
