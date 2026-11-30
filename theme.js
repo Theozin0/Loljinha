@@ -1,6 +1,6 @@
 // Aparência do site: cores, fontes, logo e textos editáveis pelo painel (aba "Aparência").
 // Tudo é validado antes de aplicar: cores só em #RRGGBB, imagens só https, textos via textContent.
-import { db, configured, CONFIG } from './common.js?v=20261130-1205';
+import { db, configured, CONFIG } from './common.js?v=20261130-1225';
 
 export const DEFAULTS = {
   storeName: '',

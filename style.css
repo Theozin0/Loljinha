@@ -682,3 +682,10 @@ html, body { overflow-x: clip; }
   .sf-col > a { justify-self: center; }
   .site-footer .admin-link { right: .6rem; }
 }
+
+/* cadeado do painel: ao lado do "Todos os direitos reservados" */
+.site-footer .admin-link { position: static; display: inline-grid; vertical-align: middle; width: 26px; height: 26px; margin-right: .15rem; opacity: .45; }
+.site-footer .admin-link svg { width: 14px; height: 14px; }
+.site-footer .admin-link:hover, .site-footer .admin-link:focus-visible { opacity: 1; }
+.sf-bottom .sf-copy { opacity: 1; }
+.sf-bottom .sf-copy > span, .sf-bottom .sf-copy { color: color-mix(in srgb, var(--on-navy) 75%, transparent); }
