@@ -14,7 +14,7 @@ jobs:
     steps:
       - name: Consultar produtos
         env:
-          CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/config.js
+          CONFIG_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/js/config.js
         run: |
           # baixa só o config.js do repositório (sem ações de terceiros)
           curl -fsS --retry 3 "$CONFIG_URL" -o config.js

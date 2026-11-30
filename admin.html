@@ -7,15 +7,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261130-1225">
-  <script type="module" src="admin.js?v=20261130-1225"></script>
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=20261130-1240">
+  <script type="module" src="js/admin.js?v=20261130-1240"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
   <section id="login" class="login" hidden>
     <form id="loginForm" class="card form login-card">
-      <img src="icon.svg" alt="" width="48" height="48" data-logo>
+      <img src="img/icon.svg" alt="" width="48" height="48" data-logo>
       <h1>Painel do lojista</h1>
       <label>E-mail<input name="email" type="email" required autocomplete="username" maxlength="120"></label>
       <label>Senha<input name="password" type="password" required autocomplete="current-password" maxlength="200"></label>
@@ -27,7 +27,7 @@
   <!-- PAINEL -->
   <div id="panel" hidden>
     <header class="topbar">
-      <a href="./" class="brand" target="_blank" rel="noopener"><img src="icon.svg" alt="" width="30" height="30" data-logo><span>Painel</span></a>
+      <a href="./" class="brand" target="_blank" rel="noopener"><img src="img/icon.svg" alt="" width="30" height="30" data-logo><span>Painel</span></a>
       <nav class="nav tabs">
         <button data-tab="pedidos" class="active">Pedidos <b class="badge" id="badgePending" hidden></b></button>
         <button data-tab="produtos">Produtos <b class="badge warn" id="badgeStock" hidden></b></button>
@@ -214,7 +214,7 @@
             <p class="promo-preview" id="promoPreview" aria-live="polite"></p>
           </div>
           <p class="small muted" id="promoHint" hidden>O <b>Preço (R$)</b> acima é o valor cobrado. Mude o desconto ou o preço: um recalcula o outro.</p>
-          <p class="notice small" id="promoNeedSql" hidden>Para usar promoções, rode o arquivo <b>atualizacao-desconto.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
+          <p class="notice small" id="promoNeedSql" hidden>Para usar promoções, rode o arquivo <b>supabase/atualizacoes/atualizacao-desconto.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
         </div>
         <div class="span-2 image-field">
           <div id="imagePreview" class="image-preview"></div>
@@ -232,7 +232,7 @@
             <label class="btn ghost sm" id="photosAddBtn">+ Adicionar fotos<input type="file" id="photosFile" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
           </div>
           <div class="photos-grid" id="photosGrid"></div>
-          <p class="notice small" id="photosNeedSql" hidden>Para usar as fotos reais, rode o arquivo <b>atualizacao-fotos.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
+          <p class="notice small" id="photosNeedSql" hidden>Para usar as fotos reais, rode o arquivo <b>supabase/atualizacoes/atualizacao-fotos.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
         </div>
         <label class="span-2">Descrição<textarea name="description" rows="3" maxlength="2000"></textarea></label>
         <label class="check"><input type="checkbox" name="active" checked> Visível na loja</label>

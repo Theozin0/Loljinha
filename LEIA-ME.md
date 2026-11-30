@@ -81,14 +81,19 @@ Se tiver um domínio (ex.: `sualoja.com.br`), configure em **Settings → Pages 
 ## Estrutura
 
 ```
-index.html            loja
-admin.html            painel do lojista
-js/config.js          ← suas configurações
-js/app.js, admin.js   lógica da loja e do painel
-js/common.js          conexão com o Supabase
-css/style.css         visual
-supabase/setup.sql    banco de dados + regras de segurança
-.github/workflows/    automação que mantém o Supabase ativo
+index.html                 loja (fica na raiz para o endereço não mudar)
+admin.html                 painel do lojista
+LEIA-ME.md                 este guia
+css/style.css              visual do site
+js/config.js               ← suas configurações (nome, WhatsApp, Supabase)
+js/app.js                  lógica da loja
+js/admin.js                lógica do painel
+js/common.js               conexão com o Supabase e utilidades
+js/theme.js                aparência (cores, logo, textos, rodapé)
+img/icon.svg               ícone padrão
+supabase/setup.sql         banco completo (instalação do zero)
+supabase/atualizacoes/     atualizações do banco (rodar uma vez cada)
+.github/workflows/         automação que mantém o Supabase ativo
 ```
 
 ---
@@ -97,7 +102,7 @@ supabase/setup.sql    banco de dados + regras de segurança
 
 No painel (`admin.html`), a aba **🎨 Aparência** permite trocar o logo, as cores (há 8 temas prontos), a fonte, o arredondamento, os textos do banner, a faixa do topo, o rodapé e a imagem do banner. Tudo aparece numa **prévia ao vivo** e só vai para a loja quando você clica em **Salvar aparência**.
 
-**Antes do primeiro uso**, rode o arquivo `atualizacao-aparencia.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
+**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-aparencia.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
 
 ---
 
@@ -107,7 +112,7 @@ No cadastro de cada produto (painel → Produtos → Editar), use **📷 Fotos r
 
 Na loja aparece um **ícone de câmera** no card e ao lado da condição. O cliente abre um visualizador com as fotos grandes, as setas, as miniaturas e a lupa.
 
-**Antes do primeiro uso**, rode o arquivo `atualizacao-fotos.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
+**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-fotos.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
 
 ---
 
@@ -115,7 +120,7 @@ Na loja aparece um **ícone de câmera** no card e ao lado da condição. O clie
 
 Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Retirar em mãos**. Na retirada, ele preenche só o nome e o WhatsApp. O pedido chega no painel marcado como retirada, sem frete, para você combinar o local e o horário.
 
-**Antes do primeiro uso**, rode o arquivo `atualizacao-retirada.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado. Até lá, a opção fica escondida e a entrega continua funcionando normalmente.
+**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-retirada.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado. Até lá, a opção fica escondida e a entrega continua funcionando normalmente.
 
 ---
 
@@ -123,4 +128,4 @@ Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Reti
 
 No cadastro do produto, marque **🏷️ Em promoção** e informe o **preço original** e o **desconto (%)**. O preço de venda é calculado sozinho, e você também pode digitar o preço final, que o % se ajusta. Na loja aparece o selo **-X%** no card, o preço antigo riscado e o novo em destaque. O cliente pode filtrar **Só promoções** e ordenar por **Maior desconto**. Para encerrar a promoção, desmarque a opção.
 
-**Antes do primeiro uso**, rode o arquivo `atualizacao-desconto.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
+**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-desconto.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.

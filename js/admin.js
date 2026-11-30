@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1225';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1225';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1240';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1240';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -457,7 +457,7 @@ async function loadAppearance() {
     $('#appearance').hidden = true;
     $('#appearanceError').replaceChildren(h('div', { class: 'card notice' },
       h('strong', {}, 'Falta um passo no Supabase. '),
-      'Abra Supabase → SQL Editor, escolha o papel "postgres", cole o conteúdo do arquivo atualizacao-aparencia.sql (está no seu repositório) e clique em Run. Depois volte nesta aba.'));
+      'Abra Supabase → SQL Editor, escolha o papel "postgres", cole o conteúdo do arquivo supabase/atualizacoes/atualizacao-aparencia.sql (está no seu repositório) e clique em Run. Depois volte nesta aba.'));
     return;
   }
   $('#appearance').hidden = false;

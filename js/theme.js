@@ -1,6 +1,6 @@
 // Aparência do site: cores, fontes, logo e textos editáveis pelo painel (aba "Aparência").
 // Tudo é validado antes de aplicar: cores só em #RRGGBB, imagens só https, textos via textContent.
-import { db, configured, CONFIG } from './common.js?v=20261130-1225';
+import { db, configured, CONFIG } from './common.js?v=20261130-1240';
 
 export const DEFAULTS = {
   storeName: '',
@@ -107,7 +107,7 @@ export function applyTheme(raw, { storeName } = {}) {
 
   // logo
   document.querySelectorAll('[data-logo]').forEach((img) => {
-    img.src = s.logo || 'icon.svg';
+    img.src = s.logo || 'img/icon.svg';
     img.classList.toggle('custom-logo', !!s.logo);
   });
   const name = s.storeName || storeName;
@@ -117,7 +117,7 @@ export function applyTheme(raw, { storeName } = {}) {
     if (el.closest('.brand, .sf-logo')) el.hidden = !!s.logo && !s.showName;
   });
   const fav = document.querySelector('link[rel="icon"]');
-  if (fav) fav.href = s.logo || 'icon.svg';
+  if (fav) fav.href = s.logo || 'img/icon.svg';
 
   // textos
   for (const [k, v] of Object.entries(s.texts)) {
@@ -151,7 +151,7 @@ export async function loadTheme(opts) {
 export async function saveTheme(data) {
   const clean = normalize(data);
   const row = await db.update('site_settings', 'id=eq.1', { data: clean });
-  if (!row) throw new Error('Não foi possível salvar. Rode o arquivo atualizacao-aparencia.sql no Supabase.');
+  if (!row) throw new Error('Não foi possível salvar. Rode o arquivo supabase/atualizacoes/atualizacao-aparencia.sql no Supabase.');
   try { localStorage.setItem(CACHE, JSON.stringify(clean)); } catch { /* ignore */ }
   return clean;
 }
