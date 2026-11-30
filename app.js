@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261130-1145';
-import { loadTheme, applyTheme } from './theme.js?v=20261130-1145';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261130-1205';
+import { loadTheme, applyTheme } from './theme.js?v=20261130-1205';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true, onSale: false });
@@ -568,6 +568,13 @@ async function init() {
   } else loadTheme({ storeName: CONFIG.storeName });
 
   $('#openFilters').addEventListener('click', openFilters);
+  // links "Cartas avulsas" / "Lacrados" do rodapé já aplicam o tipo
+  document.querySelectorAll('.site-footer [data-go]').forEach((a) => a.addEventListener('click', () => {
+    setTimeout(() => {
+      document.querySelector(`[data-filter="${a.dataset.go}"]`)?.click();
+      document.querySelector('.shop-head')?.scrollIntoView({ behavior: 'smooth' });
+    }, 30);
+  }));
   $('#filterForm').addEventListener('submit', (e) => { e.preventDefault(); applyFilters(draft); $('#filterDialog').close(); });
   $('#clearFilters').addEventListener('click', () => { draft = newFilters(); renderFilterBody(); });
   document.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {

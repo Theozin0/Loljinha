@@ -11,11 +11,11 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://gwigbteuyuaucjabajrk.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://gwigbteuyuaucjabajrk.supabase.co">
-  <link rel="stylesheet" href="style.css?v=20261130-1145">
-  <link rel="modulepreload" href="config.js?v=20261130-1145">
-  <link rel="modulepreload" href="common.js?v=20261130-1145">
-  <link rel="modulepreload" href="theme.js?v=20261130-1145">
-  <script type="module" src="app.js?v=20261130-1145"></script>
+  <link rel="stylesheet" href="style.css?v=20261130-1205">
+  <link rel="modulepreload" href="config.js?v=20261130-1205">
+  <link rel="modulepreload" href="common.js?v=20261130-1205">
+  <link rel="modulepreload" href="theme.js?v=20261130-1205">
+  <script type="module" src="app.js?v=20261130-1205"></script>
 </head>
 <body data-page="loja">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -113,10 +113,31 @@
     </section>
   </main>
 
-  <footer class="footer">
-    <p><span data-store-name>Pocket Boutique TCG</span> · <span data-text="footer">Jundiaí/SP · Frete grátis para Jundiaí e Várzea Paulista</span></p>
-    <p class="muted small">Pokémon e seus personagens são marcas registradas de seus respectivos donos. Loja independente.</p>
-    <a class="admin-link" href="admin.html" rel="nofollow" aria-label="Área do lojista" title="Área do lojista"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></a>
+  <footer class="footer site-footer">
+    <div class="sf-inner">
+      <div class="sf-brand">
+        <a href="#loja" class="sf-logo"><img src="icon.svg" alt="" width="40" height="40" data-logo><span data-store-name>Pocket Boutique TCG</span></a>
+        <p class="sf-about" data-text="footer">Loja especializada em Pokémon TCG: cartas avulsas e produtos lacrados. Frete grátis para Jundiaí e Várzea Paulista.</p>
+        <div class="sf-social" id="sfSocial" aria-label="Redes sociais"></div>
+      </div>
+      <nav class="sf-col" aria-label="Navegação do rodapé">
+        <h3>Navegação</h3>
+        <a href="#loja" data-go="todos">Loja</a>
+        <a href="#loja" data-go="avulsa">Cartas avulsas</a>
+        <a href="#loja" data-go="lacrado">Lacrados</a>
+        <a href="#sugestoes">Sugerir produto</a>
+        <a href="#pedido">Meu pedido</a>
+      </nav>
+      <div class="sf-col">
+        <h3>Contato</h3>
+        <ul class="sf-contact" id="sfContact"></ul>
+      </div>
+    </div>
+    <div class="sf-bottom">
+      <p>© <span id="sfYear">2026</span> <span data-store-name>Pocket Boutique TCG</span>. Todos os direitos reservados.</p>
+      <p class="sf-legal">Pokémon e seus personagens são marcas registradas de seus respectivos donos. Loja independente.</p>
+      <a class="admin-link" href="admin.html" rel="nofollow" aria-label="Área do lojista" title="Área do lojista"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></a>
+    </div>
   </footer>
 
 

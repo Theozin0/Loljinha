@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261130-1145">
-  <script type="module" src="admin.js?v=20261130-1145"></script>
+  <link rel="stylesheet" href="style.css?v=20261130-1205">
+  <script type="module" src="admin.js?v=20261130-1205"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
@@ -128,7 +128,15 @@
               <label>Título do banner<input name="t_title" maxlength="120"></label>
               <label>Título — parte colorida<input name="t_highlight" maxlength="120"></label>
               <label>Descrição do banner<textarea name="t_lead" rows="3" maxlength="300"></textarea></label>
-              <label>Rodapé<input name="t_footer" maxlength="120"></label>
+              <label>Rodapé <small>(descrição da loja)</small><textarea name="t_footer" rows="2" maxlength="300"></textarea></label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Rodapé e contato</legend>
+              <label>E-mail<input name="c_email" type="email" maxlength="120" placeholder="contato@exemplo.com"></label>
+              <label>Instagram <small>(link do perfil)</small><input name="c_instagram" maxlength="300" placeholder="https://www.instagram.com/seuperfil"></label>
+              <label>WhatsApp <small>(número com DDD ou link de grupo — vazio usa o do config.js)</small><input name="c_whatsapp" maxlength="300" placeholder="11912345678 ou https://chat.whatsapp.com/…"></label>
+              <p class="small muted">A descrição do rodapé fica em "Textos da loja → Rodapé". Apague um campo para escondê-lo.</p>
             </fieldset>
 
             <fieldset>

@@ -1,6 +1,6 @@
 // Aparência do site: cores, fontes, logo e textos editáveis pelo painel (aba "Aparência").
 // Tudo é validado antes de aplicar: cores só em #RRGGBB, imagens só https, textos via textContent.
-import { db, configured } from './common.js?v=20261130-1145';
+import { db, configured, CONFIG } from './common.js?v=20261130-1205';
 
 export const DEFAULTS = {
   storeName: '',
@@ -16,7 +16,12 @@ export const DEFAULTS = {
     title: 'Cartas avulsas e lacrados',
     highlight: 'pra completar sua coleção.',
     lead: 'Monte o carrinho, envie o pedido e a gente confirma o frete com você. Sem pagamento pelo site.',
-    footer: 'Jundiaí/SP · Frete grátis para Jundiaí e Várzea Paulista',
+    footer: 'Loja especializada em Pokémon TCG: cartas avulsas e produtos lacrados. Frete grátis para Jundiaí e Várzea Paulista.',
+  },
+  contact: {
+    email: 'Pocketboutique.contato@gmail.com',
+    instagram: 'https://www.instagram.com/pocketboutiquetcg',
+    whatsapp: '',   // vazio = usa o WhatsApp do config.js
   },
 };
 
@@ -47,10 +52,19 @@ const clampText = (v, d, max = 200) => (typeof v === 'string' ? v.slice(0, max) 
 export function normalize(s = {}) {
   const c = s.colors || {}, t = s.texts || {};
   const colors = {}; for (const k of Object.keys(DEFAULTS.colors)) colors[k] = HEX.test(c[k]) ? c[k].toLowerCase() : DEFAULTS.colors[k];
-  const texts = {}; for (const k of Object.keys(DEFAULTS.texts)) texts[k] = clampText(t[k], DEFAULTS.texts[k], k === 'lead' ? 300 : 120);
+  const texts = {}; for (const k of Object.keys(DEFAULTS.texts)) texts[k] = clampText(t[k], DEFAULTS.texts[k], k === 'lead' || k === 'footer' ? 300 : 120);
+  // rodapé antigo (texto curto padrão) vira a nova descrição padrão
+  if (texts.footer === 'Jundiaí/SP · Frete grátis para Jundiaí e Várzea Paulista') texts.footer = DEFAULTS.texts.footer;
+  const ct = s.contact || {};
+  const contact = {
+    email: typeof ct.email === 'string' ? (/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(ct.email.trim()) ? ct.email.trim().slice(0, 120) : '') : DEFAULTS.contact.email,
+    instagram: typeof ct.instagram === 'string' ? (/^https:\/\/(www\.)?instagram\.com\/[^\s"'<>]+$/i.test(ct.instagram.trim()) ? ct.instagram.trim().slice(0, 300) : '') : DEFAULTS.contact.instagram,
+    whatsapp: typeof ct.whatsapp === 'string' ? (/^https:\/\/(chat\.whatsapp\.com|wa\.me|whatsapp\.com)\/[^\s"'<>]+$/i.test(ct.whatsapp.trim())
+      ? ct.whatsapp.trim().slice(0, 300) : ct.whatsapp.replace(/\D/g, '').slice(0, 15)) : DEFAULTS.contact.whatsapp,
+  };
   return {
     storeName: clampText(s.storeName, '', 60).trim(),
-    colors, texts,
+    colors, texts, contact,
     font: FONTS[s.font] ? s.font : DEFAULTS.font,
     radius: Number.isInteger(s.radius) && s.radius >= 0 && s.radius <= 28 ? s.radius : DEFAULTS.radius,
     logo: URL_OK(s.logo) ? s.logo : '',
@@ -100,7 +114,7 @@ export function applyTheme(raw, { storeName } = {}) {
   if (name && document.body.dataset.page === 'loja') document.title = `${name} — Pokémon TCG`;
   document.querySelectorAll('[data-store-name]').forEach((el) => {
     if (name) el.textContent = name;
-    if (el.closest('.brand')) el.hidden = !!s.logo && !s.showName;
+    if (el.closest('.brand, .sf-logo')) el.hidden = !!s.logo && !s.showName;
   });
   const fav = document.querySelector('link[rel="icon"]');
   if (fav) fav.href = s.logo || 'icon.svg';
@@ -109,6 +123,8 @@ export function applyTheme(raw, { storeName } = {}) {
   for (const [k, v] of Object.entries(s.texts)) {
     document.querySelectorAll(`[data-text="${k}"]`).forEach((el) => { el.textContent = v; el.hidden = !v; });
   }
+  renderFooterContact(s.contact);
+
   // imagem de destaque
   const heroImg = document.querySelector('[data-hero-image]');
   const heroCards = document.querySelector('.hero-cards');
@@ -120,14 +136,17 @@ export function applyTheme(raw, { storeName } = {}) {
 const CACHE = 'site-theme';
 /** Aplica o tema salvo no navegador (instantâneo) e depois busca a versão atual no banco. */
 export async function loadTheme(opts) {
-  try { const cached = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (cached) applyTheme(cached, opts); } catch { /* ignore */ }
-  if (!configured) return normalize({});
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch { /* ignore */ }
+  // aplica já (cache ou padrão) para o rodapé/contato aparecerem mesmo sem a aba Aparência configurada
+  applyTheme(cached || {}, opts);
+  if (!configured) return normalize(cached || {});
   try {
     const rows = await db.select('site_settings', 'select=data&id=eq.1');
     const data = rows?.[0]?.data || {};
     try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch { /* ignore */ }
     return applyTheme(data, opts);
-  } catch { return normalize({}); }
+  } catch { return normalize(cached || {}); }
 }
 export async function saveTheme(data) {
   const clean = normalize(data);
@@ -135,4 +154,42 @@ export async function saveTheme(data) {
   if (!row) throw new Error('Não foi possível salvar. Rode o arquivo atualizacao-aparencia.sql no Supabase.');
   try { localStorage.setItem(CACHE, JSON.stringify(clean)); } catch { /* ignore */ }
   return clean;
+}
+
+// ---------- Rodapé: contato e redes sociais
+const ICONS = {
+  instagram: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM17.5 5.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z',
+  email: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v.5l8 5 8-5V7H4zm16 2.8-7.5 4.7a1 1 0 0 1-1 0L4 9.8V17h16V9.8z',
+  whatsapp: 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path'); p.setAttribute('d', ICONS[name]); p.setAttribute('fill', 'currentColor');
+  svg.append(p); return svg;
+}
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  e.append(...kids.filter((k) => k != null));
+  return e;
+}
+function renderFooterContact(c) {
+  const list = document.getElementById('sfContact'), social = document.getElementById('sfSocial');
+  if (!list || !social) return;
+  const wa = c.whatsapp || String(CONFIG.storeWhatsapp || '').replace(/\D/g, '');
+  const waUrl = !wa ? '' : wa.startsWith('https://') ? wa : `https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}`;
+  const waLabel = !wa ? '' : wa.startsWith('https://') ? (/chat\.whatsapp\.com/i.test(wa) ? 'Grupo do WhatsApp' : 'WhatsApp')
+    : (() => { const d = wa.replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : 'WhatsApp'; })();
+  const igHandle = c.instagram ? `@${(c.instagram.split('instagram.com/')[1] || '').split(/[/?#]/)[0]}` : '';
+  const items = [
+    c.email && { icon: 'email', href: `mailto:${c.email}`, text: c.email, label: 'E-mail' },
+    waUrl && { icon: 'whatsapp', href: waUrl, text: waLabel, label: 'WhatsApp' },
+    c.instagram && { icon: 'instagram', href: c.instagram, text: igHandle, label: 'Instagram' },
+  ].filter(Boolean);
+  const ext = (href) => (href.startsWith('https://') ? { target: '_blank', rel: 'noopener' } : {});
+  list.replaceChildren(...items.map((i) => el('li', {}, el('a', { href: i.href, ...ext(i.href) }, icon(i.icon), el('span', {}, i.text)))));
+  social.replaceChildren(...['instagram', 'whatsapp', 'email'].map((n) => items.find((i) => i.icon === n)).filter(Boolean)
+    .map((i) => el('a', { href: i.href, class: 'sf-ico', 'aria-label': i.label, title: i.label, ...ext(i.href) }, icon(i.icon))));
+  const y = document.getElementById('sfYear'); if (y) y.textContent = new Date().getFullYear();
 }

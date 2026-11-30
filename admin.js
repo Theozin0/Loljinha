@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1145';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1145';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1205';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1205';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -419,6 +419,7 @@ function fillTheme() {
   for (const k of Object.keys(COLOR_LABELS)) { $(`#color-${k}`).value = d.colors[k]; $(`#hex-${k}`).value = d.colors[k]; }
   tf.font.value = d.font; tf.radius.value = d.radius; $('#radiusVal').textContent = `${d.radius}px`;
   for (const k of Object.keys(DEFAULTS.texts)) tf[`t_${k}`].value = d.texts[k];
+  for (const k of Object.keys(DEFAULTS.contact)) tf[`c_${k}`].value = d.contact[k];
   imgPreview($('#logoPreview'), d.logo, 'sem logo');
   imgPreview($('#heroPreview'), d.heroImage, 'cartas');
   $('#logoRemove').hidden = !d.logo; $('#heroRemove').hidden = !d.heroImage;
@@ -428,6 +429,8 @@ function readTheme() {
   d.storeName = tf.storeName.value; d.showName = tf.showName.checked;
   d.font = tf.font.value; d.radius = Number(tf.radius.value); $('#radiusVal').textContent = `${d.radius}px`;
   for (const k of Object.keys(DEFAULTS.texts)) d.texts[k] = tf[`t_${k}`].value;
+  d.contact = {};
+  for (const k of Object.keys(DEFAULTS.contact)) d.contact[k] = tf[`c_${k}`].value;
 }
 const isDirty = () => JSON.stringify(normalize(theme.draft)) !== JSON.stringify(theme.saved);
 function changed() {
