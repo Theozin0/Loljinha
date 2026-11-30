@@ -1,6 +1,6 @@
 // Utilidades compartilhadas + cliente mínimo do Supabase (sem bibliotecas externas).
 // Todo texto entra na página via textContent — nunca innerHTML com dados.
-import { CONFIG } from './config.js?v=20261129-2120';
+import { CONFIG } from './config.js?v=20261130-1145';
 
 export { CONFIG };
 // aceita a URL com ou sem /rest/v1 no final
@@ -96,7 +96,7 @@ function setSession(s) {
   try { session ? sessionStorage.setItem('sb-session', JSON.stringify(session)) : sessionStorage.removeItem('sb-session'); } catch { /* ignore */ }
 }
 
-class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+class ApiError extends Error { constructor(msg, status, raw) { super(msg); this.status = status; this.raw = raw || msg; } }
 
 async function authCall(path, body) {
   let res;
@@ -109,7 +109,7 @@ async function authCall(path, body) {
     const msg = /invalid login|invalid_credentials|invalid_grant/i.test(raw + data.error_code + data.code + data.error) ? 'E-mail ou senha incorretos'
       : /rate|too many/i.test(raw) || res.status === 429 ? 'Muitas tentativas. Aguarde alguns minutos.'
       : /not confirmed/i.test(raw) ? 'E-mail ainda não confirmado no Supabase.' : (raw || `Erro ${res.status}`);
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, raw);
   }
   return data;
 }
@@ -150,10 +150,11 @@ async function request(path, { method = 'GET', body, headers = {}, raw = false }
   let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
     let msg = (data && (data.message || data.error_description || data.msg || data.error)) || `Erro ${res.status}`;
+    const original = msg;   // mensagem original (o site usa para descobrir colunas que ainda não existem)
     if (/JWT expired|invalid JWT|jwt/i.test(msg) || res.status === 401) { setSession(null); throw new ApiError('Sessão expirada. Entre novamente.', 401); }
     if (/permission denied|row-level security|Acesso negado/i.test(msg)) msg = 'Sem permissão. Entre novamente como administrador.';
     if (/PGRST|schema cache|does not exist/i.test(msg)) msg = 'Banco não configurado: rode o arquivo supabase/setup.sql no Supabase.';
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, original);
   }
   return data;
 }

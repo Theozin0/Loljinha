@@ -629,3 +629,22 @@ html, body { overflow-x: clip; }
 .done-help-title { margin: 0 0 .4rem; font-weight: 800; }
 .done-help ol { margin: 0 0 .4rem; padding-left: 1.2rem; display: grid; gap: .35rem; font-size: var(--step--1); }
 .code-copy { border: 0; cursor: pointer; font-size: .95rem; padding: .1rem .45rem; vertical-align: middle; }
+
+/* =====================================================================
+   PROMOÇÕES / DESCONTO
+   ===================================================================== */
+.off-ribbon { position: absolute; top: 0; right: 0; z-index: 2; padding: .42rem .7rem .42rem .8rem; border-radius: 0 var(--radius) 0 14px;
+  background: var(--red); color: var(--on-red); font: 900 clamp(.78rem, .6rem + 2.4cqi, 1rem)/1 var(--font); letter-spacing: .01em; box-shadow: -2px 3px 10px rgba(0,0,0,.18); }
+.has-off .tag.star { top: 2.5rem; }
+.price-col { display: grid; justify-items: end; line-height: 1.1; }
+.old-price { color: var(--muted); font-size: clamp(.72rem, .6rem + 1.8cqi, .85rem); font-weight: 500; }
+.price.sale { color: var(--red); }
+.pd-old { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 -.4rem; color: var(--muted); font-size: var(--step-0); }
+.off-chip { display: inline-block; padding: .12rem .45rem; border-radius: 6px; background: var(--red); color: var(--on-red); font-size: .75rem; font-weight: 900; text-decoration: none; }
+.pv-info .old-price { font-size: var(--step--1); }
+/* painel */
+.promo-field { display: grid; gap: .55rem; padding: .7rem .8rem; border: 1px dashed var(--line); border-radius: 12px; }
+.promo-grid { display: grid; grid-template-columns: 1fr 8rem; gap: .6rem .8rem; align-items: end; }
+.promo-preview { grid-column: 1 / -1; margin: 0; font-size: var(--step--1); }
+.promo-preview s { color: var(--muted); }
+.promo-err { color: #dc2626; font-weight: 600; }

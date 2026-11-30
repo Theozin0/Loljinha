@@ -1,8 +1,10 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261129-2120';
-import { loadTheme, applyTheme } from './theme.js?v=20261129-2120';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261130-1145';
+import { loadTheme, applyTheme } from './theme.js?v=20261130-1145';
 
 const $ = (s) => document.querySelector(s);
-const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true });
+const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true, onSale: false });
+/** % de desconto (0 se não estiver em promoção) */
+const offPct = (p) => (p.compare_at_cents > p.price_cents ? Math.max(1, Math.round((1 - p.price_cents / p.compare_at_cents) * 100)) : 0);
 const state = { products: [], filter: 'todos', search: '', sort: 'destaque', f: newFilters(), cart: loadCart() };
 const FREE = ['jundiai', 'varzea paulista'];
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -28,7 +30,7 @@ function bump() {
 }
 
 // ---------- Vitrine
-const PRODUCTS_CACHE = 'products-cache-v2';
+const PRODUCTS_CACHE = 'products-cache-v3';
 function skeletons(n = 8) {
   $('#grid').replaceChildren(...Array.from({ length: n }, () => h('div', { class: 'product skeleton', 'aria-hidden': 'true' },
     h('div', { class: 'product-media' }),
@@ -50,8 +52,16 @@ async function loadProducts() {
     if (!configured) throw new Error('Loja em configuração. Volte em breve!');
     const cols = 'id,type,name,set_name,card_number,condition,language,rarity,description,price_cents,stock,image,featured,created_at';
     const q = '&active=eq.true&order=featured.desc,created_at.desc';
-    const rows = await db.select('products', `select=${cols},photos${q}`)
-      .catch(() => db.select('products', `select=${cols}${q}`));   // banco ainda sem a coluna de fotos
+    // colunas que dependem de atualizações do banco: se alguma ainda não existir, busca sem ela
+    let optional = ['photos', 'compare_at_cents'], rows;
+    for (;;) {
+      try { rows = await db.select('products', `select=${[cols, ...optional].join(',')}${q}`); break; }
+      catch (e) {
+        if (!optional.length) throw e;
+        const missing = optional.filter((c) => String(e.raw || e.message).includes(c));
+        optional = missing.length ? optional.filter((c) => !missing.includes(c)) : [];
+      }
+    }
     setProducts(rows);
     try { localStorage.setItem(PRODUCTS_CACHE, JSON.stringify({ t: Date.now(), rows })); } catch { /* ignore */ }
     // remove do carrinho o que saiu de estoque
@@ -79,12 +89,14 @@ function renderGrid() {
     (!f.sets.size || f.sets.has(p.set_name)) &&
     (f.min == null || p.price_cents >= f.min * 100) &&
     (f.max == null || p.price_cents <= f.max * 100) &&
+    (!f.onSale || offPct(p) > 0) &&
     (!q || norm([p.name, p.set_name, p.card_number, p.rarity, p.description].join(' ')).includes(q)));
   const sorters = {
     menor: (a, b) => a.price_cents - b.price_cents,
     maior: (a, b) => b.price_cents - a.price_cents,
     nome: (a, b) => a.name.localeCompare(b.name, 'pt-BR'),
     recentes: (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')),
+    desconto: (a, b) => offPct(b) - offPct(a),
   };
   if (sorters[state.sort]) list = [...list].sort(sorters[state.sort]);
   const grid = $('#grid');
@@ -97,12 +109,13 @@ function renderGrid() {
 }
 
 function productCard(p, i = 99) {
-  const out = p.stock <= 0, lang = langBadge(p.language), cond = condCode(p.condition);
-  return h('article', { class: `product ${out ? 'out' : ''}` },
+  const out = p.stock <= 0, lang = langBadge(p.language), cond = condCode(p.condition), off = offPct(p);
+  return h('article', { class: `product ${out ? 'out' : ''} ${off ? 'has-off' : ''}` },
     h('button', { class: 'product-media', onclick: () => openProduct(p), 'aria-label': `Ver ${p.name}` },
       productImage(p, 'thumb', { eager: i < 4 }),
       h('span', { class: `tag ${p.type}` }, p.type === 'lacrado' ? 'Lacrado' : 'Avulsa'),
       p.featured ? h('span', { class: 'tag star' }, '★') : null,
+      off ? h('span', { class: 'off-ribbon', 'aria-label': `${off}% de desconto` }, `-${off}%`) : null,
       lang ? h('span', { class: 'pill-badge lang', title: p.language }, h('small', {}, lang[0]), lang[1]) : null,
       (cond || p.photos?.length) ? h('span', { class: 'badges-right' },
         p.photos?.length ? h('span', { class: 'pill-badge cam', title: `${p.photos.length} foto(s) real(is) da carta` }, CAM_ICON()) : null,
@@ -112,7 +125,9 @@ function productCard(p, i = 99) {
       h('p', { class: 'detail' }, [p.set_name, p.rarity].filter(Boolean).join(' · ') || ' '),
       h('div', { class: 'price-row' },
         h('span', { class: `units ${out ? 'low' : ''}` }, out ? 'Esgotado' : `${p.stock} un.`),
-        h('strong', { class: 'price' }, brl(p.price_cents))),
+        h('span', { class: 'price-col' },
+          off ? h('s', { class: 'old-price', 'aria-label': `de ${brl(p.compare_at_cents)}` }, brl(p.compare_at_cents)) : null,
+          h('strong', { class: `price ${off ? 'sale' : ''}` }, brl(p.price_cents)))),
       h('button', { class: 'btn primary buy', disabled: out, onclick: () => addToCart(p) }, out ? 'Esgotado' : 'Comprar')));
 }
 
@@ -128,7 +143,7 @@ const TITLES = { todos: 'Todos os produtos', avulsa: 'Cartas Avulsas', lacrado: 
 
 let draft = null;
 const cloneF = (f) => ({ ...f, langs: new Set(f.langs), conds: new Set(f.conds), sets: new Set(f.sets) });
-const activeCount = (f) => f.langs.size + f.conds.size + f.sets.size + (f.min != null || f.max != null ? 1 : 0) + (f.inStock ? 0 : 1);
+const activeCount = (f) => f.langs.size + f.conds.size + f.sets.size + (f.min != null || f.max != null ? 1 : 0) + (f.inStock ? 0 : 1) + (f.onSale ? 1 : 0);
 
 function priceBounds(list) {
   if (!list.length) return null;
@@ -196,7 +211,10 @@ function renderFilterBody() {
     section('Condição', conds, draft.conds, condLabel),
     section('Coleção', sets, draft.sets),
     priceSec,
-    h('fieldset', { class: 'f-group' }, h('legend', {}, 'Disponibilidade'), stockToggle),
+    h('fieldset', { class: 'f-group' }, h('legend', {}, 'Disponibilidade'), stockToggle,
+      base.some((p) => offPct(p)) ? h('label', { class: 'f-switch' },
+        h('input', { type: 'checkbox', checked: draft.onSale, onchange: (e) => { draft.onSale = e.target.checked; } }),
+        h('span', { class: 'f-switch-ui', 'aria-hidden': 'true' }), `🏷️ Só promoções (${base.filter((p) => offPct(p)).length})`) : null),
   ].filter(Boolean));   // seções sem opções (ex.: preço quando só há 1 valor) não aparecem
 }
 function applyFilters(f) {
@@ -215,6 +233,7 @@ function renderActiveFilters() {
   const r = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;
   if (f.min != null || f.max != null) pill(f.min != null && f.max != null ? `${r(f.min)} – ${r(f.max)}` : f.min != null ? `A partir de ${r(f.min)}` : `Até ${r(f.max)}`, () => { f.min = f.max = null; applyFilters(f); });
   if (!f.inStock) pill('Incluindo esgotados', () => { f.inStock = true; applyFilters(f); });
+  if (f.onSale) pill('🏷️ Promoções', () => { f.onSale = false; applyFilters(f); });
   const box = $('#activeFilters');
   if (pills.length > 1) pills.push(h('button', { type: 'button', class: 'link', onclick: () => applyFilters(newFilters()) }, 'Limpar tudo'));
   box.replaceChildren(...pills); box.hidden = !pills.length;
@@ -237,7 +256,8 @@ function openProduct(p) {
           k === 'Condição' && p.photos?.length ? h('button', { type: 'button', class: 'cam-btn', 'data-tip': 'Ver fotos reais da carta', 'aria-label': 'Ver fotos reais da carta', onclick: () => openPhotos(p) }, CAM_ICON()) : null)])),
         p.photos?.length ? h('button', { type: 'button', class: 'photos-link', onclick: () => openPhotos(p) }, CAM_ICON(), ` Ver ${p.photos.length === 1 ? 'foto real' : `${p.photos.length} fotos reais`} da carta`) : null,
         p.description ? h('p', { class: 'pd-desc' }, p.description) : null,
-        h('p', { class: 'price big' }, brl(p.price_cents)),
+        offPct(p) ? h('p', { class: 'pd-old' }, h('s', {}, brl(p.compare_at_cents)), h('span', { class: 'off-chip' }, `-${offPct(p)}%`)) : null,
+        h('p', { class: `price big ${offPct(p) ? 'sale' : ''}` }, brl(p.price_cents)),
         h('p', { class: 'muted small' }, p.stock > 0 ? `${p.stock} disponível(is)` : 'Esgotado'),
         p.stock > 0 ? h('div', { class: 'pd-buy' },
           h('div', { class: 'qty' }, h('button', { onclick: () => setQty(qty - 1), 'aria-label': 'Menos' }, '−'), qtyEl, h('button', { onclick: () => setQty(qty + 1), 'aria-label': 'Mais' }, '+')),
@@ -746,7 +766,8 @@ function openPhotos(p, start = 0) {
       h('h2', {}, p.name, p.card_number ? h('span', { class: 'num' }, ` (${p.card_number})`) : null),
       h('button', { type: 'button', class: 'icon-btn', onclick: () => dlg.close(), 'aria-label': 'Fechar' }, '✕')),
     h('div', { class: 'pv-info' },
-      h('strong', { class: 'price' }, brl(p.price_cents)),
+      offPct(p) ? h('s', { class: 'old-price' }, brl(p.compare_at_cents)) : null,
+      h('strong', { class: `price ${offPct(p) ? 'sale' : ''}` }, brl(p.price_cents)),
       h('span', { class: 'units' }, out ? 'Esgotado' : `${p.stock} un.`),
       h('button', { type: 'button', class: 'btn primary sm', disabled: out, onclick: () => { addToCart(p); dlg.close(); $('#productDialog').close(); } }, '🛒 Comprar')),
     h('div', { class: 'pv-tags' },

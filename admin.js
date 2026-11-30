@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261129-2120';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261129-2120';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1145';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1145';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -173,6 +173,8 @@ async function loadProducts() {
     // a coluna "photos" só existe depois de rodar atualizacao-fotos.sql
     state.hasPhotos = state.products.length ? 'photos' in state.products[0]
       : await db.select('products', 'select=photos&limit=1').then(() => true, () => false);
+    state.hasDiscount = state.products.length ? 'compare_at_cents' in state.products[0]
+      : await db.select('products', 'select=compare_at_cents&limit=1').then(() => true, () => false);
     renderProducts();
   });
 }
@@ -198,7 +200,9 @@ function productRow(p) {
     h('td', {}, productImage(p, 'table-thumb')),
     h('td', {}, h('strong', {}, p.name, p.featured ? ' ★' : '', p.photos?.length ? h('span', { class: 'muted', title: `${p.photos.length} foto(s) real(is)` }, ` 📷${p.photos.length}`) : null), h('br'), h('small', { class: 'muted' }, productDetail(p))),
     h('td', {}, h('span', { class: `tag inline ${p.type}` }, p.type === 'lacrado' ? 'Lacrado' : 'Avulsa')),
-    h('td', {}, brl(p.price_cents)),
+    h('td', {}, p.compare_at_cents > p.price_cents
+      ? [h('s', { class: 'muted small' }, brl(p.compare_at_cents)), h('br'), h('b', {}, brl(p.price_cents)), ' ', h('span', { class: 'off-chip' }, `-${Math.round(pctOf(p.price_cents, p.compare_at_cents))}%`)]
+      : brl(p.price_cents)),
     h('td', {}, h('div', { class: 'qty sm' }, h('button', { onclick: () => adjust(-1), 'aria-label': 'Diminuir estoque' }, '−'), stockEl, h('button', { onclick: () => adjust(1), 'aria-label': 'Aumentar estoque' }, '+'))),
     h('td', {}, h('label', { class: 'switch' }, toggle, h('span', {}))),
     h('td', {}, h('div', { class: 'row-actions' },
@@ -250,9 +254,47 @@ $('#photosFile').addEventListener('change', (e) => {
   });
 });
 
+// ---------- Promoção (desconto)
+const pctOf = (price, original) => (original > price && price >= 0 ? Math.round((1 - price / original) * 1000) / 10 : 0);
+const fmtPct = (n) => String(n).replace('.', ',');
+function promoUI() {
+  const on = $('#promoOn').checked, ok = state.hasDiscount !== false;
+  $('#promoOn').disabled = !ok; $('#promoNeedSql').hidden = ok;
+  $('#promoGrid').hidden = !on || !ok; $('#promoHint').hidden = !on || !ok;
+  const price = parseBRL(form.price.value), orig = parseBRL($('#promoOriginal').value);
+  const box = $('#promoPreview');
+  if (!on) return box.replaceChildren();
+  if (price == null || orig == null) return box.replaceChildren(h('span', { class: 'muted' }, 'Informe o preço original e o desconto.'));
+  if (orig <= price) return box.replaceChildren(h('span', { class: 'promo-err' }, 'O preço original precisa ser maior que o preço de venda.'));
+  box.replaceChildren('Na loja: ', h('s', {}, brl(orig)), ' por ', h('b', {}, brl(price)), ' ', h('span', { class: 'off-chip' }, `-${Math.round(pctOf(price, orig))}%`));
+}
+function promoFromPct() {
+  const orig = parseBRL($('#promoOriginal').value), pct = Number(String($('#promoPct').value).replace(',', '.'));
+  if (orig != null && pct > 0 && pct < 100) form.price.value = centsToInput(Math.round(orig * (1 - pct / 100)));
+  promoUI();
+}
+function promoFromPrice() {
+  const orig = parseBRL($('#promoOriginal').value), price = parseBRL(form.price.value);
+  if ($('#promoOn').checked && orig != null && price != null) $('#promoPct').value = orig > price ? fmtPct(pctOf(price, orig)) : '';
+  promoUI();
+}
+$('#promoOn').addEventListener('change', () => {
+  if ($('#promoOn').checked && !$('#promoOriginal').value) {
+    // começa com o preço atual como "original" e 10% de desconto
+    $('#promoOriginal').value = form.price.value; $('#promoPct').value = '10'; promoFromPct();
+  }
+  promoUI();
+});
+$('#promoPct').addEventListener('input', promoFromPct);
+$('#promoOriginal').addEventListener('input', promoFromPct);
+form.price.addEventListener('input', promoFromPrice);
+
 function openProductForm(p) {
   state.editing = p;
   form.reset();
+  $('#promoOn').checked = !!p?.compare_at_cents;
+  $('#promoOriginal').value = p?.compare_at_cents ? centsToInput(p.compare_at_cents) : '';
+  $('#promoPct').value = p?.compare_at_cents ? fmtPct(pctOf(p.price_cents, p.compare_at_cents)) : '';
   photos = Array.isArray(p?.photos) ? [...p.photos] : [];
   renderPhotos();
   $('#productFormTitle').textContent = p ? 'Editar produto' : 'Novo produto';
@@ -261,7 +303,7 @@ function openProductForm(p) {
     form.price.value = centsToInput(p.price_cents);
     form.active.checked = !!p.active; form.featured.checked = !!p.featured;
   }
-  syncTypeFields(); preview(form.image.value);
+  syncTypeFields(); preview(form.image.value); promoUI();
   $('#productDialog').showModal();
   form.name.focus();
 }
@@ -291,6 +333,11 @@ form.addEventListener('submit', (e) => {
     price_cents, stock: Number(form.stock.value), active: form.active.checked, featured: form.featured.checked,
   };
   if (state.hasPhotos !== false) body.photos = photos;
+  if (state.hasDiscount !== false) {
+    const orig = $('#promoOn').checked ? parseBRL($('#promoOriginal').value) : null;
+    if ($('#promoOn').checked && (orig == null || orig <= price_cents)) return toast('Promoção: o preço original precisa ser maior que o preço de venda', 'err');
+    body.compare_at_cents = orig;
+  }
   handle(async () => {
     const p = state.editing;
     if (p) {

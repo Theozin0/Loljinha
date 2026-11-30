@@ -483,3 +483,13 @@ $$;
 
 revoke execute on function public._public_order(public.orders) from public, anon, authenticated;
 grant execute on function public.place_order(jsonb, jsonb), public.store_features() to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Promoções com desconto
+-- ---------------------------------------------------------------------
+-- compare_at_cents = preço original (riscado). O cliente sempre paga price_cents,
+-- que continua sendo calculado no servidor ao fechar o pedido.
+alter table public.products add column if not exists compare_at_cents integer;
+alter table public.products drop constraint if exists products_compare_at_check;
+alter table public.products add constraint products_compare_at_check
+  check (compare_at_cents is null or (compare_at_cents > price_cents and compare_at_cents <= 100000000));

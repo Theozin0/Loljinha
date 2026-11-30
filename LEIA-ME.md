@@ -116,3 +116,11 @@ Na loja aparece um **ícone de câmera** no card e ao lado da condição. O clie
 Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Retirar em mãos**. Na retirada, ele preenche só o nome e o WhatsApp. O pedido chega no painel marcado como retirada, sem frete, para você combinar o local e o horário.
 
 **Antes do primeiro uso**, rode o arquivo `atualizacao-retirada.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado. Até lá, a opção fica escondida e a entrega continua funcionando normalmente.
+
+---
+
+## Promoções com desconto
+
+No cadastro do produto, marque **🏷️ Em promoção** e informe o **preço original** e o **desconto (%)**. O preço de venda é calculado sozinho, e você também pode digitar o preço final, que o % se ajusta. Na loja aparece o selo **-X%** no card, o preço antigo riscado e o novo em destaque. O cliente pode filtrar **Só promoções** e ordenar por **Maior desconto**. Para encerrar a promoção, desmarque a opção.
+
+**Antes do primeiro uso**, rode o arquivo `atualizacao-desconto.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.

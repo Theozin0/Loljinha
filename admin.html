@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261129-2120">
-  <script type="module" src="admin.js?v=20261129-2120"></script>
+  <link rel="stylesheet" href="style.css?v=20261130-1145">
+  <script type="module" src="admin.js?v=20261130-1145"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
@@ -198,6 +198,16 @@
         </label>
         <label>Preço (R$)<input name="price" required inputmode="decimal" placeholder="0,00"></label>
         <label>Estoque<input name="stock" required type="number" min="0" max="100000" step="1" value="1"></label>
+        <div class="span-2 promo-field">
+          <label class="check"><input type="checkbox" id="promoOn"> 🏷️ Em promoção <small class="muted">(preço riscado + selo de desconto)</small></label>
+          <div class="promo-grid" id="promoGrid" hidden>
+            <label>Preço original (R$)<input id="promoOriginal" inputmode="decimal" placeholder="0,00"></label>
+            <label>Desconto (%)<input id="promoPct" inputmode="decimal" placeholder="10" maxlength="5"></label>
+            <p class="promo-preview" id="promoPreview" aria-live="polite"></p>
+          </div>
+          <p class="small muted" id="promoHint" hidden>O <b>Preço (R$)</b> acima é o valor cobrado. Mude o desconto ou o preço: um recalcula o outro.</p>
+          <p class="notice small" id="promoNeedSql" hidden>Para usar promoções, rode o arquivo <b>atualizacao-desconto.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
+        </div>
         <div class="span-2 image-field">
           <div id="imagePreview" class="image-preview"></div>
           <div class="image-inputs">
