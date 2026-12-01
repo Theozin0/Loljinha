@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage, install } from './common.js?v=20261130-2337';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-2337';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage, install } from './common.js?v=20261201-1242';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261201-1242';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -530,7 +530,7 @@ async function loadAppearance() {
   if (!theme.draft || !isDirty()) theme.draft = clone(theme.saved);
   fillTheme(); changed();
   const f = $('#previewFrame');
-  if (!f.src) f.src = 'index.html?previa=1';
+  if (!f.src) f.src = './?previa=1';
 }
 
 async function uploadTo(field, input) {

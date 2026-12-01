@@ -4,9 +4,9 @@
 // - Páginas e arquivos do site: sempre da internet primeiro. A cópia guardada só é usada
 //   sem internet, ou se a internet estiver lenta demais (mais de 6 s) e já houver cópia.
 // - Supabase (produtos, pedidos, login), ViaCEP e WhatsApp: nunca passam por aqui.
-// - A cada nova versão do site (o "v=" abaixo muda junto com o do index.html), as cópias
+// - A cada nova versão do site (o "v=" abaixo muda junto com o da página da loja), as cópias
 //   antigas são apagadas.
-const V = 'v=20261130-2337';
+const V = 'v=20261201-1242';
 const CACHE = `pocket-${V}`;
 // baixado ao instalar: só a loja (o painel é guardado quando você o abre)
 const SHELL = ['./', `css/style.css?${V}`, `js/config.js?${V}`, `js/common.js?${V}`,
@@ -32,7 +32,8 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     // só as duas páginas do site são guardadas (a loja e o painel)
     const rest = url.pathname.slice(BASE.length);
-    const key = rest === '' || rest === 'index.html' ? './' : rest === 'admin.html' ? 'admin.html' : null;
+    // a loja e o painel (com ou sem ".html" no endereço: o Cloudflare tira o ".html")
+    const key = ['', 'index', 'index.html'].includes(rest) ? './' : ['admin', 'admin.html'].includes(rest) ? 'admin' : null;
     if (key) e.respondWith(fromNetwork(e, req, key));
     return;
   }

@@ -1,0 +1,21 @@
+# Cabeçalhos de segurança enviados pelo Cloudflare Pages (o GitHub Pages ignora este arquivo).
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+
+# loja: só o próprio site pode embutir (a prévia da aba Aparência no painel)
+/
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+# painel: ninguém pode embutir
+/admin
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+
+# o service worker sempre é conferido (nunca fica preso numa versão antiga)
+/sw.js
+  Cache-Control: no-cache

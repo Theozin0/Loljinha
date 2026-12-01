@@ -1,18 +1,33 @@
 {
-  "id": "./admin.html",
+  "id": "./admin",
   "name": "Painel — Pocket Boutique TCG",
   "short_name": "Painel TCG",
   "description": "Pedidos, produtos e aparência da loja.",
   "lang": "pt-BR",
   "dir": "ltr",
-  "start_url": "./admin.html",
-  "scope": "./admin.html",
+  "start_url": "./admin",
+  "scope": "./admin",
   "display": "standalone",
   "background_color": "#f6f4ee",
   "theme_color": "#16215c",
   "icons": [
-    { "src": "img/app/painel-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "img/app/painel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "img/app/painel-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "img/app/painel-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/app/painel-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/app/painel-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
