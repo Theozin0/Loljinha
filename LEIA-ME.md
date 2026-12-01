@@ -101,7 +101,7 @@ js/app.js                  lógica da loja
 js/admin.js                lógica do painel
 js/common.js               conexão com o Supabase e utilidades
 js/theme.js                aparência (cores, logo, textos, rodapé)
-img/icon.svg               ícone padrão
+img/logo.webp, logo.png    logo padrão da loja (aparece antes de carregar a aba Aparência)
 supabase/setup.sql         banco completo (instala e atualiza)
 manifest.webmanifest       app da loja (nome, ícone, cores)
 painel.webmanifest         app do painel

@@ -1,9 +1,9 @@
 :root {
-  --navy: #16215c; --navy-2: #22318a; --yellow: #ffcb05; --yellow-2: #ffe066; --red: #e3350d; --green: #1f9d55;
+  --navy: #16215c; --navy-2: #22318a; --yellow: #ff0000; --yellow-2: #ffe066; --red: #e3350d; --green: #1f9d55;
   --bg: #f6f4ee; --card: #fff; --ink: #1b1d29; --muted: #6b6f80; --line: #e6e2d8;
-  --on-navy: #fff; --on-yellow: #16215c; --on-red: #fff; --soft: #efece3; --field: #fff;
+  --on-navy: #fff; --on-yellow: #fff; --on-red: #fff; --soft: #efece3; --field: #fff;
   --radius: 14px; --shadow: 0 1px 2px rgba(22,33,92,.06), 0 6px 20px rgba(22,33,92,.07);
-  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Trebuchet MS", "Segoe UI", "Avenir Next", Verdana, sans-serif;
 
   /* Escala fluida: cresce suavemente de ~360px até ~1440px de largura, sem saltos */
   --step--2: clamp(.7rem, .67rem + .14vw, .78rem);

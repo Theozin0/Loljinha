@@ -6,11 +6,11 @@
 // - Supabase (produtos, pedidos, login), ViaCEP e WhatsApp: nunca passam por aqui.
 // - A cada nova versão do site (o "v=" abaixo muda junto com o da página da loja), as cópias
 //   antigas são apagadas.
-const V = 'v=20261201-1242';
+const V = 'v=20261201-1507';
 const CACHE = `pocket-${V}`;
 // baixado ao instalar: só a loja (o painel é guardado quando você o abre)
 const SHELL = ['./', `css/style.css?${V}`, `js/config.js?${V}`, `js/common.js?${V}`,
-  `js/theme.js?${V}`, `js/app.js?${V}`, 'img/icon.svg', 'manifest.webmanifest'];
+  `js/theme.js?${V}`, `js/app.js?${V}`, 'img/logo.webp', 'img/logo.png', 'manifest.webmanifest'];
 const SLOW_MS = 6000;
 const BASE = new URL('./', self.location).pathname;   // /Loljinha/
 

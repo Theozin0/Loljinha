@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
-  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="img/logo.png">
   <link rel="manifest" href="painel.webmanifest">
   <link rel="apple-touch-icon" href="img/app/painel-apple-180.png">
   <meta name="theme-color" content="#16215c">
@@ -15,14 +15,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Painel TCG">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="css/style.css?v=20261201-1242">
-  <script type="module" src="js/admin.js?v=20261201-1242"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261201-1507">
+  <script type="module" src="js/admin.js?v=20261201-1507"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
   <section id="login" class="login" hidden>
     <form id="loginForm" class="card form login-card">
-      <img src="img/icon.svg" alt="" width="48" height="48" data-logo>
+      <img src="img/logo.webp" alt="" width="48" height="48" data-logo>
       <h1>Painel do lojista</h1>
       <label>E-mail<input name="email" type="email" required autocomplete="username" maxlength="120"></label>
       <label>Senha<input name="password" type="password" required autocomplete="current-password" maxlength="200"></label>
@@ -34,7 +34,7 @@
   <!-- PAINEL -->
   <div id="panel" hidden>
     <header class="topbar">
-      <a href="./" class="brand" target="_blank" rel="noopener"><img src="img/icon.svg" alt="" width="30" height="30" data-logo><span>Painel</span></a>
+      <a href="./" class="brand" target="_blank" rel="noopener"><img src="img/logo.webp" alt="" width="30" height="30" class="custom-logo" data-logo><span>Painel</span></a>
       <nav class="nav tabs">
         <button data-tab="pedidos" class="active">Pedidos <b class="badge" id="badgePending" hidden></b></button>
         <button data-tab="produtos">Produtos <b class="badge warn" id="badgeStock" hidden></b></button>

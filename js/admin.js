@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage, install } from './common.js?v=20261201-1242';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261201-1242';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage, install } from './common.js?v=20261201-1507';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261201-1507';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -486,7 +486,7 @@ function fillTheme() {
   tf.font.value = d.font; tf.radius.value = d.radius; $('#radiusVal').textContent = `${d.radius}px`;
   for (const k of Object.keys(DEFAULTS.texts)) tf[`t_${k}`].value = d.texts[k];
   for (const k of Object.keys(DEFAULTS.contact)) tf[`c_${k}`].value = d.contact[k];
-  imgPreview($('#logoPreview'), d.logo, 'sem logo');
+  imgPreview($('#logoPreview'), d.logo || 'img/logo.webp', 'logo padrão');
   imgPreview($('#heroPreview'), d.heroImage, 'cartas');
   $('#logoRemove').hidden = !d.logo; $('#heroRemove').hidden = !d.heroImage;
 }

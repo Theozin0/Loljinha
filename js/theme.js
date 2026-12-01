@@ -1,20 +1,20 @@
 // Aparência do site: cores, fontes, logo e textos editáveis pelo painel (aba "Aparência").
 // Tudo é validado antes de aplicar: cores só em #RRGGBB, imagens só https, textos via textContent.
-import { db, configured, CONFIG, safeUrl } from './common.js?v=20261201-1242';
+import { db, configured, CONFIG, safeUrl } from './common.js?v=20261201-1507';
 
 export const DEFAULTS = {
   storeName: '',
-  colors: { primary: '#16215c', secondary: '#22318a', accent: '#ffcb05', button: '#e3350d', bg: '#f6f4ee', card: '#ffffff', text: '#1b1d29' },
-  font: 'sistema',
+  colors: { primary: '#16215c', secondary: '#22318a', accent: '#ff0000', button: '#e3350d', bg: '#f6f4ee', card: '#ffffff', text: '#1b1d29' },
+  font: 'forte',
   radius: 14,
-  logo: '',
+  logo: '',          // vazio = logo da loja que vem no site (img/logo.webp)
   showName: true,
-  heroImage: '',
+  heroImage: 'https://gwigbteuyuaucjabajrk.supabase.co/storage/v1/object/public/produtos/191873ae-ec34-4fd0-8c8e-3535b7ba38ec.webp',
   texts: {
     ribbon: '⚡ Frete grátis para Jundiaí e Várzea Paulista',
-    eyebrow: 'Pokémon Trading Card Game',
+    eyebrow: 'Pokémon Trading Card Game e Mais!',
     title: 'Cartas avulsas e lacrados',
-    highlight: 'pra completar sua coleção.',
+    highlight: 'pra completar ou iniciar sua coleção.',
     lead: 'Monte o carrinho, envie o pedido e a gente confirma o frete com você. Sem pagamento pelo site.',
     footer: 'Loja especializada em Pokémon TCG: cartas avulsas e produtos lacrados. Frete grátis para Jundiaí e Várzea Paulista.',
   },
@@ -26,6 +26,7 @@ export const DEFAULTS = {
 };
 
 export const PRESETS = {
+  'Pocket Boutique': { primary: '#16215c', secondary: '#22318a', accent: '#ff0000', button: '#e3350d', bg: '#f6f4ee', card: '#ffffff', text: '#1b1d29' },
   'Clássico':  { primary: '#16215c', secondary: '#22318a', accent: '#ffcb05', button: '#e3350d', bg: '#f6f4ee', card: '#ffffff', text: '#1b1d29' },
   'Fogo':      { primary: '#7a1408', secondary: '#c2410c', accent: '#fbbf24', button: '#dc2626', bg: '#fff7ed', card: '#ffffff', text: '#2a1205' },
   'Água':      { primary: '#0c4a6e', secondary: '#0369a1', accent: '#67e8f9', button: '#0284c7', bg: '#f0f9ff', card: '#ffffff', text: '#0b2535' },
@@ -44,6 +45,8 @@ export const FONTS = {
   mono:        { label: 'Retrô (monoespaçada)', stack: 'ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace' },
 };
 
+const DEFAULT_LOGO = 'img/logo.webp';
+const DEFAULT_FAVICON = 'img/logo.png';
 const HEX = /^#[0-9a-f]{6}$/i;
 const URL_OK = (u) => typeof u === 'string' && /^https:\/\/[^\s"'<>()\\]+$/.test(u) && u.length <= 400;
 const clampText = (v, d, max = 200) => (typeof v === 'string' ? v.slice(0, max) : d);
@@ -69,7 +72,7 @@ export function normalize(s = {}) {
     radius: Number.isInteger(s.radius) && s.radius >= 0 && s.radius <= 28 ? s.radius : DEFAULTS.radius,
     logo: URL_OK(s.logo) ? s.logo : '',
     showName: s.showName !== false,
-    heroImage: URL_OK(s.heroImage) ? s.heroImage : '',
+    heroImage: typeof s.heroImage === 'string' ? (URL_OK(s.heroImage) ? s.heroImage : '') : DEFAULTS.heroImage,
   };
 }
 
@@ -107,17 +110,18 @@ export function applyTheme(raw, { storeName } = {}) {
 
   // logo
   document.querySelectorAll('[data-logo]').forEach((img) => {
-    img.src = s.logo || 'img/icon.svg';
-    img.classList.toggle('custom-logo', !!s.logo);
+    const src = s.logo || DEFAULT_LOGO;
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.classList.add('custom-logo');
   });
   const name = s.storeName || storeName;
   if (name && document.body.dataset.page === 'loja') document.title = `${name} — Pokémon TCG`;
   document.querySelectorAll('[data-store-name]').forEach((el) => {
     if (name) el.textContent = name;
-    if (el.closest('.brand, .sf-logo')) el.hidden = !!s.logo && !s.showName;
+    if (el.closest('.brand, .sf-logo')) el.hidden = !s.showName;
   });
   const fav = document.querySelector('link[rel="icon"]');
-  if (fav) fav.href = s.logo || 'img/icon.svg';
+  if (fav) fav.href = s.logo || DEFAULT_FAVICON;
 
   // textos
   for (const [k, v] of Object.entries(s.texts)) {
@@ -128,7 +132,7 @@ export function applyTheme(raw, { storeName } = {}) {
   // imagem de destaque
   const heroImg = document.querySelector('[data-hero-image]');
   const heroCards = document.querySelector('.hero-cards');
-  if (heroImg) { heroImg.hidden = !s.heroImage; if (s.heroImage) heroImg.src = s.heroImage; }
+  if (heroImg) { heroImg.hidden = !s.heroImage; if (s.heroImage && heroImg.getAttribute('src') !== s.heroImage) heroImg.src = s.heroImage; }
   if (heroCards) heroCards.hidden = !!s.heroImage;
   return s;
 }
