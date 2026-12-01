@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-1240';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-1240';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-2144';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-2144';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -9,7 +9,14 @@ async function boot() {
   if (!configured) { showLogin(); return toast('Edite o arquivo js/config.js com os dados do Supabase.', 'warn'); }
   if (!auth.loggedIn) return showLogin();
   try { await db.rpc('admin_stats'); start(); }
-  catch { await auth.logout(); showLogin(); }
+  catch (e) {
+    // só desloga se o login realmente não vale mais; queda de internet não tira você do painel
+    if (e.status === 0 || e.status >= 500) {
+      showLogin(); toast(`${e.message} Recarregue a página quando a conexão voltar.`, 'err');
+      return;
+    }
+    await auth.logout(); showLogin();
+  }
 }
 function showLogin() { $('#panel').hidden = true; $('#login').hidden = false; $('#loginForm').email.focus(); }
 function start() {
@@ -29,7 +36,10 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const d = Object.fromEntries(new FormData(e.target));
     await auth.login(d.email.trim(), d.password);
     try { await db.rpc('admin_stats'); }
-    catch { await auth.logout(); throw new Error('Este usuário não é administrador da loja.'); }
+    catch (err) {
+      await auth.logout();
+      throw (err.status === 0 || err.status >= 500) ? err : new Error('Este usuário não é administrador da loja.');
+    }
     e.target.reset();
     start();
   } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; }
@@ -101,14 +111,15 @@ function orderCard(o) {
   const save = async () => {
     const raw = shipInput.value.trim();
     const shipping_cents = o.free_shipping ? 0 : raw === '' ? null : parseBRL(raw);
-    if (raw && shipping_cents == null) throw new Error('Valor de frete inválido');
+    if (raw && shipping_cents == null) throw new Error('Valor de frete inválido (use, por exemplo, 25,90)');
+    if (shipping_cents > 10_000_000) throw new Error('Frete acima do máximo (R$ 100.000,00)');
     await db.rpc('admin_update_order', { p_id: o.id, p_shipping_cents: shipping_cents, p_note: noteInput.value });
   };
   const setStatus = (status, confirmText) => handle(async () => {
     if (confirmText && !confirm(confirmText)) return;
     if (editable) await save();
     await db.rpc('admin_set_order_status', { p_id: o.id, p_status: status });
-    const updated = withTotals((await db.select('orders', `select=*&id=eq.${o.id}`))[0]);
+    const updated = withTotals((await db.select('orders', `select=*&id=eq.${o.id}`))[0] || o);
     toast(`Pedido ${o.code}: ${STATUS_LABEL[status]}`);
     if (['confirmado', 'recusado', 'enviado'].includes(status) && confirm('Abrir WhatsApp para avisar o cliente?')) {
       window.open(waLink(updated.phone, customerMessage(updated)), '_blank', 'noopener');
@@ -170,7 +181,7 @@ $('#newProduct').addEventListener('click', () => openProductForm(null));
 async function loadProducts() {
   await handle(async () => {
     state.products = await db.select('products', 'select=*&order=created_at.desc');
-    // a coluna "photos" só existe depois de rodar atualizacao-fotos.sql
+    // colunas "photos" e "compare_at_cents": só existem com o banco atualizado (supabase/setup.sql)
     state.hasPhotos = state.products.length ? 'photos' in state.products[0]
       : await db.select('products', 'select=photos&limit=1').then(() => true, () => false);
     state.hasDiscount = state.products.length ? 'compare_at_cents' in state.products[0]
@@ -193,8 +204,13 @@ function productRow(p) {
     p.stock = stock; stockEl.textContent = stock; stockEl.classList.toggle('low', stock <= 1); loadStats();
   });
   const toggle = h('input', { type: 'checkbox', checked: !!p.active, 'aria-label': 'Visível na loja', onchange: (e) => handle(async () => {
-    const u = await db.update('products', `id=eq.${p.id}`, { active: e.target.checked });
-    Object.assign(p, u); toast(u.active ? 'Produto visível na loja' : 'Produto oculto da loja');
+    const want = e.target.checked;
+    e.target.checked = !want;   // só muda de verdade depois que o banco confirmar
+    const u = await db.update('products', `id=eq.${p.id}`, { active: want });
+    if (!u) throw new Error('Não foi possível alterar (sem permissão ou produto excluído).');
+    Object.assign(p, u); e.target.checked = !!u.active;
+    e.target.closest('tr')?.classList.toggle('inactive', !u.active);
+    toast(u.active ? 'Produto visível na loja' : 'Produto oculto da loja');
   }) });
   return h('tr', { class: p.active ? '' : 'inactive' },
     h('td', {}, productImage(p, 'table-thumb')),
@@ -209,8 +225,10 @@ function productRow(p) {
       h('button', { class: 'link', onclick: () => openProductForm(p) }, 'Editar'),
       h('button', { class: 'link danger', onclick: () => handle(async () => {
         if (!confirm(`Excluir "${p.name}" definitivamente? (Para só esconder, desmarque "Visível")`)) return;
-        await db.remove('products', `id=eq.${p.id}`); await deleteImage(p.image);
-        for (const url of p.photos || []) await deleteImage(url); toast('Produto excluído'); loadProducts();
+        const gone = await db.remove('products', `id=eq.${p.id}`);
+        if (!gone.length) throw new Error('O produto não foi excluído (sem permissão ou já tinha sido removido).');
+        for (const url of [p.image, ...(p.photos || [])]) await deleteUnused(url, p.id);
+        toast('Produto excluído'); loadProducts(); loadStats();
       }) }, 'Excluir'))));
 }
 
@@ -222,6 +240,27 @@ function syncTypeFields() {
 function preview(url) {
   $('#imagePreview').replaceChildren(url ? h('img', { src: url, alt: 'Pré-visualização' }) : h('span', { class: 'muted small' }, 'Sem imagem'));
 }
+// Imagens enviadas com o formulário aberto. Se ele for fechado sem salvar (ou a imagem
+// for trocada/removida antes de salvar), elas são apagadas do Storage para não acumular lixo.
+const pendingUploads = new Set();
+async function uploadForForm(file, opts) {
+  const url = await uploadImage(file, opts);
+  if (!$('#productDialog').open) { await deleteImage(url); throw new Error('Formulário fechado antes do envio terminar.'); }
+  pendingUploads.add(url);
+  return url;
+}
+$('#productDialog').addEventListener('close', () => {
+  for (const url of pendingUploads) deleteImage(url);
+  pendingUploads.clear();
+});
+/** Apaga a imagem do Storage só se nenhum outro produto (nem a aparência do site) usa o mesmo link. */
+async function deleteUnused(url, exceptId) {
+  if (!url) return;
+  const used = state.products.some((q) => q.id !== exceptId && (q.image === url || (q.photos || []).includes(url)))
+    || theme.saved?.logo === url || theme.saved?.heroImage === url;
+  if (!used) await deleteImage(url);
+}
+
 // ---------- Fotos reais (condição)
 let photos = [];
 const MAX_PHOTOS = 8;
@@ -246,7 +285,7 @@ $('#photosFile').addEventListener('change', (e) => {
     try {
       for (const [i, f] of files.entries()) {
         btn.textContent = `Enviando ${i + 1}/${files.length}…`;
-        photos.push(await uploadImage(f, { maxSide: 2000 }));
+        photos.push(await uploadForForm(f, { maxSide: 2000 }));
         renderPhotos();
       }
       toast(files.length > 1 ? `${files.length} fotos enviadas` : 'Foto enviada');
@@ -315,40 +354,58 @@ $('#imageFile').addEventListener('change', (e) => {
   handle(async () => {
     $('#saveProduct').disabled = true;
     try {
-      const url = await uploadImage(file);
+      const url = await uploadForForm(file);
       form.image.value = url; preview(url); toast('Imagem enviada');
     } finally { $('#saveProduct').disabled = false; e.target.value = ''; }
   });
 });
+let saving = false;   // impede cadastrar o mesmo produto duas vezes (duplo clique)
 form.addEventListener('submit', (e) => {
   e.preventDefault();
+  if (saving) return;
+  const MAX_PRICE = 100_000_000;   // R$ 1.000.000,00 (mesmo limite do banco)
   const price_cents = parseBRL(form.price.value);
-  if (price_cents == null) return toast('Preço inválido', 'err');
+  if (price_cents == null) return toast('Preço inválido (use, por exemplo, 49,90)', 'err');
+  if (price_cents > MAX_PRICE) return toast('Preço máximo: R$ 1.000.000,00', 'err');
+  const stock = Number(form.stock.value);
+  if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return toast('Estoque: número inteiro de 0 a 100.000', 'err');
+  const name = form.name.value.trim();
+  if (!name) return toast('Informe o nome do produto', 'err');
+  const image = form.image.value.trim();
+  if (image && (!/^https:\/\/[^\s"'<>]+$/.test(image) || image.length > 400)) return toast('Link da imagem: precisa começar com https:// e não ter espaços', 'err');
   const lacrado = form.type.value === 'lacrado';
   const body = {
-    type: form.type.value, name: form.name.value, set_name: form.set_name.value,
-    card_number: lacrado ? '' : form.card_number.value, rarity: lacrado ? '' : form.rarity.value,
+    type: form.type.value, name, set_name: form.set_name.value.trim(),
+    card_number: lacrado ? '' : form.card_number.value.trim(), rarity: lacrado ? '' : form.rarity.value.trim(),
     condition: lacrado ? '' : form.condition.value, language: form.language.value,
-    description: form.description.value, image: form.image.value.trim(),
-    price_cents, stock: Number(form.stock.value), active: form.active.checked, featured: form.featured.checked,
+    description: form.description.value.trim(), image,
+    price_cents, stock, active: form.active.checked, featured: form.featured.checked,
   };
-  if (state.hasPhotos !== false) body.photos = photos;
+  if (state.hasPhotos !== false) body.photos = [...photos];
   if (state.hasDiscount !== false) {
     const orig = $('#promoOn').checked ? parseBRL($('#promoOriginal').value) : null;
     if ($('#promoOn').checked && (orig == null || orig <= price_cents)) return toast('Promoção: o preço original precisa ser maior que o preço de venda', 'err');
+    if (orig > MAX_PRICE) return toast('Promoção: preço original máximo de R$ 1.000.000,00', 'err');
     body.compare_at_cents = orig;
   }
+  saving = true; $('#saveProduct').disabled = true;
   handle(async () => {
     const p = state.editing;
     if (p) {
-      await db.update('products', `id=eq.${p.id}`, body);
-      if (p.image && p.image !== body.image) await deleteImage(p.image);
-      for (const url of p.photos || []) if (!photos.includes(url)) await deleteImage(url);   // fotos removidas
+      const saved = await db.update('products', `id=eq.${p.id}`, body);
+      if (!saved) throw new Error('O produto não foi salvo (sem permissão ou ele foi excluído). Recarregue a lista.');
     } else await db.insert('products', body);
+    // salvo: imagens novas que ficaram no produto deixam de ser "pendentes";
+    // as que foram trocadas/removidas (novas ou antigas) são apagadas
+    const keep = new Set([body.image, ...(body.photos || [])]);
+    const old = p ? [p.image, ...(p.photos || [])] : [];
+    const discard = [...pendingUploads, ...old].filter((url) => url && !keep.has(url));
+    pendingUploads.clear();
     $('#productDialog').close();
     toast(p ? 'Produto atualizado' : 'Produto cadastrado');
+    for (const url of discard) await deleteUnused(url, p?.id);
     loadProducts(); loadStats();
-  });
+  }).finally(() => { saving = false; $('#saveProduct').disabled = false; });
 });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
@@ -457,7 +514,7 @@ async function loadAppearance() {
     $('#appearance').hidden = true;
     $('#appearanceError').replaceChildren(h('div', { class: 'card notice' },
       h('strong', {}, 'Falta um passo no Supabase. '),
-      'Abra Supabase → SQL Editor, escolha o papel "postgres", cole o conteúdo do arquivo supabase/atualizacoes/atualizacao-aparencia.sql (está no seu repositório) e clique em Run. Depois volte nesta aba.'));
+      'Abra Supabase → SQL Editor, escolha o papel "postgres", cole TODO o conteúdo do arquivo supabase/setup.sql (está no seu repositório) e clique em Run. Depois volte nesta aba.'));
     return;
   }
   $('#appearance').hidden = false;

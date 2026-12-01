@@ -1,6 +1,6 @@
 // Aparência do site: cores, fontes, logo e textos editáveis pelo painel (aba "Aparência").
 // Tudo é validado antes de aplicar: cores só em #RRGGBB, imagens só https, textos via textContent.
-import { db, configured, CONFIG } from './common.js?v=20261130-1240';
+import { db, configured, CONFIG, safeUrl } from './common.js?v=20261130-2144';
 
 export const DEFAULTS = {
   storeName: '',
@@ -151,7 +151,7 @@ export async function loadTheme(opts) {
 export async function saveTheme(data) {
   const clean = normalize(data);
   const row = await db.update('site_settings', 'id=eq.1', { data: clean });
-  if (!row) throw new Error('Não foi possível salvar. Rode o arquivo supabase/atualizacoes/atualizacao-aparencia.sql no Supabase.');
+  if (!row) throw new Error('Não foi possível salvar (sem permissão ou banco desatualizado). Rode o arquivo supabase/setup.sql no Supabase.');
   try { localStorage.setItem(CACHE, JSON.stringify(clean)); } catch { /* ignore */ }
   return clean;
 }
@@ -170,7 +170,7 @@ function icon(name) {
 }
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, k === 'href' ? safeUrl(v) : v);
   e.append(...kids.filter((k) => k != null));
   return e;
 }

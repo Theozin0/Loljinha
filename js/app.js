@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink } from './common.js?v=20261130-1240';
-import { loadTheme, applyTheme } from './theme.js?v=20261130-1240';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink, closeOnBackdrop } from './common.js?v=20261130-2144';
+import { loadTheme, applyTheme } from './theme.js?v=20261130-2144';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true, onSale: false });
@@ -10,7 +10,19 @@ const FREE = ['jundiai', 'varzea paulista'];
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 // ---------- Carrinho (localStorage)
-function loadCart() { try { return JSON.parse(localStorage.getItem('cart') || '{}') || {}; } catch { return {}; } }
+/** Lê o carrinho salvo, descartando qualquer coisa estranha (id inválido, quantidade quebrada…). */
+function loadCart() {
+  const cart = {};
+  try {
+    const raw = JSON.parse(localStorage.getItem('cart') || '{}');
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [id, qty] of Object.entries(raw)) {
+        if (/^[1-9]\d{0,14}$/.test(id) && Number.isInteger(qty) && qty >= 1 && qty <= 100) cart[id] = qty;
+      }
+    }
+  } catch { /* carrinho corrompido: começa vazio */ }
+  return cart;
+}
 function saveCart() { try { localStorage.setItem('cart', JSON.stringify(state.cart)); } catch { /* modo privado */ } renderCart(); }
 const product = (id) => state.products.find((p) => p.id === Number(id));
 function cartLines() {
@@ -19,6 +31,7 @@ function cartLines() {
 function addToCart(p, qty = 1) {
   const cur = state.cart[p.id] || 0;
   if (cur + qty > p.stock) return toast(`Só temos ${p.stock} em estoque.`, 'warn');
+  if (cur + qty > 100) return toast('Máximo de 100 unidades por produto em um pedido.', 'warn');
   state.cart[p.id] = cur + qty;
   saveCart();
   toast(`${p.name} adicionado ao carrinho`);
@@ -43,8 +56,12 @@ function setProducts(rows) {
 function loadCachedProducts() {
   try {
     const c = JSON.parse(localStorage.getItem(PRODUCTS_CACHE) || 'null');
-    if (c && Date.now() - c.t < 24 * 3600_000 && Array.isArray(c.rows)) { setProducts(c.rows); renderGrid(); renderCart(); return true; }
-  } catch { /* ignore */ }
+    if (c && Date.now() - c.t < 24 * 3600_000 && Array.isArray(c.rows)) {
+      const rows = c.rows.filter((p) => p && Number.isInteger(p.id) && typeof p.name === 'string' && Number.isInteger(p.price_cents) && Number.isInteger(p.stock));
+      if (!rows.length) return false;
+      setProducts(rows); renderGrid(); renderCart(); return true;
+    }
+  } catch { /* cache corrompido: ignora */ }
   return false;
 }
 async function loadProducts() {
@@ -52,16 +69,18 @@ async function loadProducts() {
     if (!configured) throw new Error('Loja em configuração. Volte em breve!');
     const cols = 'id,type,name,set_name,card_number,condition,language,rarity,description,price_cents,stock,image,featured,created_at';
     const q = '&active=eq.true&order=featured.desc,created_at.desc';
-    // colunas que dependem de atualizações do banco: se alguma ainda não existir, busca sem ela
+    // colunas que dependem do banco estar atualizado: se alguma ainda não existir
+    // (erro 400 citando a coluna), busca sem ela. Qualquer outro erro é mostrado.
     let optional = ['photos', 'compare_at_cents'], rows;
     for (;;) {
       try { rows = await db.select('products', `select=${[cols, ...optional].join(',')}${q}`); break; }
       catch (e) {
-        if (!optional.length) throw e;
-        const missing = optional.filter((c) => String(e.raw || e.message).includes(c));
-        optional = missing.length ? optional.filter((c) => !missing.includes(c)) : [];
+        const missing = e.status === 400 ? optional.filter((c) => String(e.raw || '').includes(c)) : [];
+        if (!missing.length) throw e;
+        optional = optional.filter((c) => !missing.includes(c));
       }
     }
+    if (!Array.isArray(rows)) throw new Error('Resposta inesperada do servidor. Tente recarregar a página.');
     setProducts(rows);
     try { localStorage.setItem(PRODUCTS_CACHE, JSON.stringify({ t: Date.now(), rows })); } catch { /* ignore */ }
     // remove do carrinho o que saiu de estoque
@@ -309,7 +328,11 @@ function maskPhone(v) {
 }
 const maskCep = (v) => { const d = onlyDigits(v).slice(0, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; };
 
-function isFree(city, uf) { return FREE.includes(norm(city)) && norm(uf) === 'sp'; }
+// mesma regra do banco: cidade E CEP de Jundiaí (13200-001 a 13219-999) ou Várzea Paulista (13220-001 a 13229-999)
+function isFree(city, uf, cep = $('#checkoutForm').cep.value) {
+  const d = onlyDigits(cep);
+  return FREE.includes(norm(city)) && norm(uf) === 'sp' && d.length === 8 && d >= '13200000' && d <= '13229999';
+}
 
 function renderSummary() {
   const lines = cartLines();
@@ -357,21 +380,33 @@ async function lookupCep() {
   co.cepDone = cep;
   const box = $('#coAddress');
   box.hidden = false; box.replaceChildren(h('span', { class: 'muted' }, 'Buscando endereço…'));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);       // ViaCEP fora do ar não trava o checkout
+  let offline = false;
   try {
-    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-    const d = await r.json();
+    let d;
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: ctrl.signal });
+      if (!r.ok) throw new Error('http');
+      d = await r.json();
+    } catch (e) { offline = true; throw e; }
     if (onlyDigits(f.cep.value) !== cep) return;            // o cliente já mudou o CEP
-    if (d.erro) throw new Error('nao encontrado');
-    co.addr = { street: d.logradouro || '', district: d.bairro || '', city: d.localidade || '', state: d.uf || '' };
-    for (const k of ['street', 'district', 'city', 'state']) f[k === 'street' ? 'street' : k].value = co.addr[k];
+    if (!d || d.erro) throw new Error('nao encontrado');
+    const txt = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    co.addr = { street: txt(d.logradouro, 150), district: txt(d.bairro, 80), city: txt(d.localidade, 80), state: /^[A-Za-z]{2}$/.test(d.uf) ? d.uf.toUpperCase() : '' };
+    for (const k of ['street', 'district', 'city', 'state']) f[k].value = co.addr[k];
     // CEP de cidade inteira (sem rua): pede só rua e bairro
-    showManual(!co.addr.street || !co.addr.district, false);
+    showManual(!co.addr.street || !co.addr.district || !co.addr.city || !co.addr.state, false);
     if (!co.manual) f.number.focus();
   } catch {
+    if (onlyDigits(f.cep.value) !== cep) return;
     co.addr = null;
-    box.replaceChildren(h('span', { class: 'co-warn' }, 'Não achamos esse CEP. Confira o número ou preencha o endereço abaixo.'));
+    if (offline) co.cepDone = '';                            // falha de rede: deixa tentar de novo
+    box.replaceChildren(h('span', { class: 'co-warn' }, offline
+      ? 'Não consegui buscar o endereço agora. Preencha abaixo ou tente o CEP de novo.'
+      : 'Não achamos esse CEP. Confira o número ou preencha o endereço abaixo.'));
     showManual(true, false); box.hidden = false;
-  }
+  } finally { clearTimeout(timer); }
 }
 
 function openCheckout() {
@@ -420,24 +455,40 @@ function checkoutErrors(f) {
   if (!f.number.value.trim()) errs.push([f.number, 'Número da casa (ou "s/n")']);
   if (co.manual) for (const [n, m] of [['street', 'Rua'], ['district', 'Bairro'], ['city', 'Cidade'], ['state', 'UF']])
     if (!f[n].value.trim()) errs.push([f[n], m]);
+  if (co.manual && f.state.value.trim() && !/^[A-Za-z]{2}$/.test(f.state.value.trim())) errs.push([f.state, 'UF com 2 letras (ex.: SP)']);
   return errs;
 }
 
+let ordering = false;   // impede pedido duplicado (duplo clique / Enter repetido)
 async function placeOrder(ev) {
   ev.preventDefault();
+  if (ordering) return;
+  ordering = true;
   const f = ev.target;
-  f.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
-  if (!isPickup() && onlyDigits(f.cep.value).length === 8 && !co.addr && !co.manual) await lookupCep();
-  const errs = checkoutErrors(f);
-  if (errs.length) {
-    errs.forEach(([el]) => el.classList.add('invalid'));
-    errs[0][0].focus();
-    return toast(`Falta: ${errs.map(([, m]) => m).join(', ')}`, 'warn');
-  }
-  // abre a aba do WhatsApp já no clique (senão o navegador bloqueia por ser "pop-up")
-  const waWin = CONFIG.storeWhatsapp ? window.open('', '_blank') : null;
   const btn = $('#placeOrder');
-  btn.disabled = true; btn.textContent = 'Enviando…';
+  btn.disabled = true;
+  let waWin = null;
+  try {
+    f.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+    if (!isPickup() && onlyDigits(f.cep.value).length === 8 && !co.addr && !co.manual) await lookupCep();
+    const errs = checkoutErrors(f);
+    if (errs.length) {
+      errs.forEach(([el]) => el.classList.add('invalid'));
+      errs[0][0].focus();
+      return toast(`Falta: ${errs.map(([, m]) => m).join(', ')}`, 'warn');
+    }
+    // abre a aba do WhatsApp já no clique (senão o navegador bloqueia por ser "pop-up")
+    waWin = CONFIG.storeWhatsapp ? window.open('', '_blank') : null;
+    btn.textContent = 'Enviando…';
+    await sendOrder(f, waWin);
+  } catch (e) {
+    toast(e.message, 'err');
+    if (/estoque|disponível/i.test(e.message)) loadProducts();
+    try { waWin?.close(); } catch { /* ignore */ }
+  } finally { ordering = false; btn.disabled = false; btn.textContent = 'Finalizar'; }
+}
+
+async function sendOrder(f, waWin) {
   const customer = Object.fromEntries(new FormData(f));
   customer.phone = maskPhone(customer.phone);
   customer.cep = maskCep(customer.cep);
@@ -447,32 +498,28 @@ async function placeOrder(ev) {
     for (const k of ['cep', 'street', 'number', 'complement', 'district', 'city', 'state']) customer[k] = '';
   } else customer.delivery = 'entrega';
   customer.state = String(customer.state || '').toUpperCase();
+  const lines = cartLines();
+  if (!lines.length) throw new Error('Seu carrinho está vazio.');
+  const expected = lines.reduce((s, l) => s + l.qty * l.p.price_cents, 0);
+  const order = await db.rpc('place_order', { p_customer: customer, p_items: lines.map(({ p, qty }) => ({ id: p.id, qty })) });
+  if (!order?.code || !Array.isArray(order.items)) throw new Error('Resposta inesperada do servidor. Confira em "Meu pedido" antes de tentar de novo.');
+  const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, orderMessage(order, customer)) : null;
   try {
-    const order = await db.rpc('place_order', {
-      p_customer: customer,
-      p_items: cartLines().map(({ p, qty }) => ({ id: p.id, qty })),
-    });
-    const whatsappUrl = CONFIG.storeWhatsapp ? waLink(CONFIG.storeWhatsapp, orderMessage(order, customer)) : null;
-    try {
-      const prev = JSON.parse(localStorage.getItem('customer') || '{}');
-      const { notes, ...keep } = customer;
-      // na retirada não apaga o endereço que o cliente já tinha salvo
-      localStorage.setItem('customer', JSON.stringify(isPickup() ? { ...prev, name: keep.name, phone: keep.phone, delivery: 'retirada' } : keep));
-    } catch {}
-    f.notes.value = '';
-    state.cart = {}; saveCart();
-    $('#checkoutDialog').close();
-    showDone(order, whatsappUrl, customer);
-    if (waWin) { try { waWin.opener = null; waWin.location.href = whatsappUrl; } catch { /* usa o botão da tela final */ } }
-    loadProducts();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (/estoque|disponível/i.test(e.message)) loadProducts();
-    waWin?.close();
-  } finally { btn.disabled = false; btn.textContent = 'Finalizar'; }
+    const prev = JSON.parse(localStorage.getItem('customer') || '{}');
+    const { notes, ...keep } = customer;
+    // na retirada não apaga o endereço que o cliente já tinha salvo
+    localStorage.setItem('customer', JSON.stringify(isPickup() ? { ...(prev && typeof prev === 'object' ? prev : {}), name: keep.name, phone: keep.phone, delivery: 'retirada' } : keep));
+  } catch { /* modo privado */ }
+  f.notes.value = '';
+  state.cart = {}; saveCart();
+  $('#checkoutDialog').close();
+  // o preço que vale é o do servidor: avisa se mudou desde que o carrinho foi montado
+  showDone(order, whatsappUrl, customer, order.subtotal_cents !== expected);
+  if (waWin) { try { waWin.opener = null; waWin.location.href = whatsappUrl; } catch { /* usa o botão da tela final */ } }
+  loadProducts();
 }
 
-function showDone(order, whatsappUrl, customer = {}) {
+function showDone(order, whatsappUrl, customer = {}, priceChanged = false) {
   const dlg = $('#doneDialog');
   const last4 = String(customer.phone || '').replace(/\D/g, '').slice(-4);
   const copyBtn = h('button', { type: 'button', class: 'code code-copy', title: 'Toque para copiar', onclick: () => {
@@ -487,6 +534,7 @@ function showDone(order, whatsappUrl, customer = {}) {
         : order.free_shipping
         ? 'Seu frete é GRÁTIS. Vamos conferir o estoque e confirmar o pedido com você pelo WhatsApp.'
         : 'Vamos conferir o estoque, calcular o frete e te responder pelo WhatsApp com o valor total.'),
+      priceChanged ? h('p', { class: 'notice small' }, `⚠️ O preço de algum item foi atualizado pela loja. Valor dos produtos no pedido: ${brl(order.subtotal_cents)}.`) : null,
       h('div', { class: 'done-help' },
         h('p', { class: 'done-help-title' }, '📦 Como consultar seu pedido'),
         h('ol', {},
@@ -510,6 +558,7 @@ async function sendSuggestion(ev) {
   ev.preventDefault();
   const f = ev.target;
   const btn = f.querySelector('button');
+  if (btn.disabled) return;
   btn.disabled = true;
   try {
     const d = Object.fromEntries(new FormData(f));
@@ -520,12 +569,18 @@ async function sendSuggestion(ev) {
 }
 
 // ---------- Consulta de pedido
+let looking = false;
 async function lookupOrder(ev) {
   ev.preventDefault();
+  if (looking) return;
+  looking = true;
   const out = $('#lookupResult');
+  const btn = ev.target.querySelector('button');
+  if (btn) btn.disabled = true;
   try {
     const d = Object.fromEntries(new FormData(ev.target));
-    const o = await db.rpc('lookup_order', { p_code: d.code, p_phone: d.phone });
+    const o = await db.rpc('lookup_order', { p_code: String(d.code || '').trim().toUpperCase(), p_phone: d.phone });
+    if (!o || o.error || !Array.isArray(o.items)) throw new Error(o?.error || 'Pedido não encontrado. Confira o código e o telefone.');
     out.replaceChildren(h('div', { class: 'card order-view' },
       h('div', { class: 'order-top' }, h('strong', { class: 'code sm' }, o.code), h('span', { class: `status s-${o.status}` }, STATUS_LABEL[o.status] || o.status)),
       h('p', { class: 'muted small' }, `Feito em ${formatDate(o.created_at)} · ${o.delivery === 'retirada' ? 'Retirada em mãos' : `Entrega em ${o.city}/${o.state}`}`),
@@ -535,6 +590,7 @@ async function lookupOrder(ev) {
       h('div', { class: 'sum big' }, h('span', {}, 'Total'), h('strong', {}, o.total_cents == null ? '—' : brl(o.total_cents))),
       o.admin_note ? h('p', { class: 'notice' }, o.admin_note) : null));
   } catch (e) { out.replaceChildren(h('p', { class: 'empty' }, e.message)); }
+  finally { looking = false; if (btn) btn.disabled = false; }
 }
 
 // ---------- Navegação
@@ -608,7 +664,7 @@ async function init() {
   f.addEventListener('submit', placeOrder);
   f.phone.addEventListener('input', () => { f.phone.value = maskPhone(f.phone.value); });
   f.querySelectorAll('[name=delivery]').forEach((r) => r.addEventListener('change', () => setDelivery(r.value)));
-  // a opção de retirada só aparece depois que o banco foi atualizado (atualizacao-retirada.sql)
+  // a opção de retirada só aparece se o banco estiver atualizado (supabase/setup.sql)
   if (configured) db.rpc('store_features').then((ft) => { $('#coDelivery').hidden = !ft?.retirada; }, () => {});
   f.cep.addEventListener('input', () => {
     f.cep.value = maskCep(f.cep.value);
@@ -623,7 +679,7 @@ async function init() {
     box.hidden = false; b.hidden = true; box.querySelector('input, textarea').focus();
   }));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-  document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+  document.querySelectorAll('dialog').forEach(closeOnBackdrop);
 
   $('#suggestForm').addEventListener('submit', sendSuggestion);
   $('#lookupForm').addEventListener('submit', lookupOrder);

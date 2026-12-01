@@ -13,7 +13,7 @@ O pagamento não é feito no site. O cliente envia o pedido, que fica **pendente
 ## Passo 1: Criar o banco no Supabase (10 min)
 
 1. Crie uma conta em **supabase.com** e clique em **New project**. Escolha a região **South America (São Paulo)**, defina uma senha do banco e guarde-a
-2. Abra **SQL Editor → New query**, cole **todo** o conteúdo de `supabase/setup.sql` e clique em **Run**. Deve aparecer *Success*
+2. Abra **SQL Editor → New query**, escolha o papel **postgres** (no canto da tela), cole **todo** o conteúdo de `supabase/setup.sql` e clique em **Run**. Deve aparecer *Success*
 3. Crie o seu login de administrador:
    - **Authentication → Users → Add user → Create new user**
    - Informe seu e-mail e uma senha forte e marque **Auto Confirm User**
@@ -49,6 +49,14 @@ supabaseKey: 'sb_publishable_...',
    - Loja: `https://SEU-USUARIO.github.io/loja-tcg/`
    - Painel: `https://SEU-USUARIO.github.io/loja-tcg/admin.html`
 
+## Atualizar o banco (sempre que o site receber uma atualização)
+
+O arquivo `supabase/setup.sql` serve **tanto para instalar quanto para atualizar**. Quando o site ganhar novidades ou correções, rode-o de novo do mesmo jeito do Passo 1 (SQL Editor, papel **postgres**, colar tudo, **Run**).
+
+- É seguro rodar quantas vezes quiser: **não apaga** produtos, pedidos, sugestões nem a aparência
+- Ele roda numa transação única: se algo der errado, **nada é alterado** e o erro aparece na tela
+- Não existem mais arquivos de atualização separados: é sempre só este
+
 ## Passo 4: Evitar que o Supabase "durma"
 
 O plano gratuito do Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados não se perdem, mas a loja para até você reativar. Para evitar isso, o projeto já traz uma automação que acessa o banco a cada 2 dias. **Não precisa configurar nada**: ela lê o endereço e a chave do `config.js`.
@@ -67,9 +75,12 @@ Se tiver um domínio (ex.: `sualoja.com.br`), configure em **Settings → Pages 
 - Visitantes só **leem os produtos visíveis**. Eles não conseguem ver pedidos de outras pessoas, alterar preços nem mexer no estoque
 - Pedidos são criados por uma função do banco que **recalcula preços e estoque**, então valores enviados pelo navegador são ignorados
 - Somente usuários na tabela `admins` gerenciam produtos, pedidos, sugestões e fotos
+- O **frete grátis** também é decidido pelo banco: a cidade **e** o CEP precisam ser de Jundiaí (13200-001 a 13219-999) ou Várzea Paulista (13220-001 a 13229-999)
 - Login com senha protegida pelo Supabase Auth, que tem limite de tentativas
-- Limite de pedidos por telefone e por hora, e campo invisível contra robôs nas sugestões
-- Nenhum dado é inserido como HTML (sem XSS) e há uma Content-Security-Policy
+- **Limites contra abuso** (pedidos falsos prenderiam o estoque): até 5 pedidos por hora por telefone, 8 por hora por rede (IP) e 100 por hora no total. Sugestões: 5 por hora por rede, além de um campo invisível contra robôs
+- **Consulta de pedido** bloqueia quem erra muitas vezes (8 erros por código ou 30 por rede, por hora), impedindo adivinhar o final do telefone
+- O IP **nunca é guardado**: só um resumo irreversível, apagado em 2 dias
+- Nenhum dado é inserido como HTML (sem XSS), links são filtrados, há uma Content-Security-Policy e a loja não pode ser embutida em outros sites
 
 ## Dicas
 
@@ -91,8 +102,7 @@ js/admin.js                lógica do painel
 js/common.js               conexão com o Supabase e utilidades
 js/theme.js                aparência (cores, logo, textos, rodapé)
 img/icon.svg               ícone padrão
-supabase/setup.sql         banco completo (instalação do zero)
-supabase/atualizacoes/     atualizações do banco (rodar uma vez cada)
+supabase/setup.sql         banco completo (instala e atualiza)
 .github/workflows/         automação que mantém o Supabase ativo
 ```
 
@@ -102,7 +112,6 @@ supabase/atualizacoes/     atualizações do banco (rodar uma vez cada)
 
 No painel (`admin.html`), a aba **🎨 Aparência** permite trocar o logo, as cores (há 8 temas prontos), a fonte, o arredondamento, os textos do banner, a faixa do topo, o rodapé e a imagem do banner. Tudo aparece numa **prévia ao vivo** e só vai para a loja quando você clica em **Salvar aparência**.
 
-**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-aparencia.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
 
 ---
 
@@ -112,7 +121,6 @@ No cadastro de cada produto (painel → Produtos → Editar), use **📷 Fotos r
 
 Na loja aparece um **ícone de câmera** no card e ao lado da condição. O cliente abre um visualizador com as fotos grandes, as setas, as miniaturas e a lupa.
 
-**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-fotos.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.
 
 ---
 
@@ -120,12 +128,9 @@ Na loja aparece um **ícone de câmera** no card e ao lado da condição. O clie
 
 Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Retirar em mãos**. Na retirada, ele preenche só o nome e o WhatsApp. O pedido chega no painel marcado como retirada, sem frete, para você combinar o local e o horário.
 
-**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-retirada.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado. Até lá, a opção fica escondida e a entrega continua funcionando normalmente.
 
 ---
 
 ## Promoções com desconto
 
 No cadastro do produto, marque **🏷️ Em promoção** e informe o **preço original** e o **desconto (%)**. O preço de venda é calculado sozinho, e você também pode digitar o preço final, que o % se ajusta. Na loja aparece o selo **-X%** no card, o preço antigo riscado e o novo em destaque. O cliente pode filtrar **Só promoções** e ordenar por **Maior desconto**. Para encerrar a promoção, desmarque a opção.
-
-**Antes do primeiro uso**, rode o arquivo `supabase/atualizacoes/atualizacao-desconto.sql` uma vez em Supabase → SQL Editor, com o papel **postgres** selecionado.

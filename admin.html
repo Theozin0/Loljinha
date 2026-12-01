@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=20261130-1240">
-  <script type="module" src="js/admin.js?v=20261130-1240"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261130-2144">
+  <script type="module" src="js/admin.js?v=20261130-2144"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
@@ -214,7 +214,7 @@
             <p class="promo-preview" id="promoPreview" aria-live="polite"></p>
           </div>
           <p class="small muted" id="promoHint" hidden>O <b>Preço (R$)</b> acima é o valor cobrado. Mude o desconto ou o preço: um recalcula o outro.</p>
-          <p class="notice small" id="promoNeedSql" hidden>Para usar promoções, rode o arquivo <b>supabase/atualizacoes/atualizacao-desconto.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
+          <p class="notice small" id="promoNeedSql" hidden>Para usar promoções, rode o arquivo <b>supabase/setup.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
         </div>
         <div class="span-2 image-field">
           <div id="imagePreview" class="image-preview"></div>
@@ -232,7 +232,7 @@
             <label class="btn ghost sm" id="photosAddBtn">+ Adicionar fotos<input type="file" id="photosFile" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
           </div>
           <div class="photos-grid" id="photosGrid"></div>
-          <p class="notice small" id="photosNeedSql" hidden>Para usar as fotos reais, rode o arquivo <b>supabase/atualizacoes/atualizacao-fotos.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
+          <p class="notice small" id="photosNeedSql" hidden>Para usar as fotos reais, rode o arquivo <b>supabase/setup.sql</b> no Supabase (SQL Editor, papel "postgres") e recarregue o painel.</p>
         </div>
         <label class="span-2">Descrição<textarea name="description" rows="3" maxlength="2000"></textarea></label>
         <label class="check"><input type="checkbox" name="active" checked> Visível na loja</label>
