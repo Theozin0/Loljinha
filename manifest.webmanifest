@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Pocket Boutique TCG",
+  "short_name": "Pocket TCG",
+  "description": "Cartas avulsas e produtos lacrados de Pokémon TCG. Frete grátis para Jundiaí e Várzea Paulista.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#16215c",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "img/app/loja-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/app/loja-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/app/loja-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/app/loja-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Meu pedido", "short_name": "Meu pedido", "url": "./#pedido",
+      "icons": [{ "src": "img/app/loja-maskable-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Sugerir produto", "short_name": "Sugerir", "url": "./#sugestoes",
+      "icons": [{ "src": "img/app/loja-maskable-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

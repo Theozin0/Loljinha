@@ -1,6 +1,6 @@
 // Utilidades compartilhadas + cliente mínimo do Supabase (sem bibliotecas externas).
 // Todo texto entra na página via textContent — nunca innerHTML com dados.
-import { CONFIG } from './config.js?v=20261130-2144';
+import { CONFIG } from './config.js?v=20261130-2337';
 
 export { CONFIG };
 // aceita a URL com ou sem /rest/v1 no final
@@ -22,6 +22,32 @@ if (window.top !== window.self) {
     throw new Error('Página embutida em outro site: bloqueada.');
   }
 }
+
+// ---------------------------------------------------------------- App instalável (PWA)
+if ('serviceWorker' in navigator && window.isSecureContext && window.top === window.self) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* sem app: o site funciona igual */ }));
+}
+let installEvent = null;
+const installWatchers = new Set();
+const notifyInstall = () => installWatchers.forEach((f) => { try { f(); } catch { /* ignore */ } });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; notifyInstall(); });
+addEventListener('appinstalled', () => { installEvent = null; notifyInstall(); });
+export const install = {
+  /** já está aberto como app (ícone na tela inicial) */
+  get standalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; },
+  /** Android / computador: o navegador deixa instalar com um clique */
+  get available() { return !!installEvent; },
+  /** iPhone/iPad: instala pelo menu Compartilhar */
+  get ios() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  onChange(f) { installWatchers.add(f); },
+  async prompt() {
+    const e = installEvent;
+    if (!e) return false;
+    installEvent = null; notifyInstall();
+    await e.prompt();
+    return (await e.userChoice)?.outcome === 'accepted';
+  },
+};
 
 // ---------------------------------------------------------------- DOM
 /** Só deixa passar endereços seguros (https, http, mailto, tel ou páginas do próprio site). */

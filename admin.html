@@ -8,8 +8,15 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Painel do administrador</title>
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=20261130-2144">
-  <script type="module" src="js/admin.js?v=20261130-2144"></script>
+  <link rel="manifest" href="painel.webmanifest">
+  <link rel="apple-touch-icon" href="img/app/painel-apple-180.png">
+  <meta name="theme-color" content="#16215c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Painel TCG">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="css/style.css?v=20261130-2337">
+  <script type="module" src="js/admin.js?v=20261130-2337"></script>
 </head>
 <body class="admin">
   <!-- LOGIN -->
@@ -34,7 +41,7 @@
         <button data-tab="sugestoes">Sugestões <b class="badge" id="badgeSugg" hidden></b></button>
         <button data-tab="aparencia">🎨 Aparência</button>
       </nav>
-      <div class="who"><span id="whoami"></span><button class="btn ghost sm" id="logout">Sair</button></div>
+      <div class="who"><span id="whoami"></span><button class="btn ghost sm" id="installApp" hidden>📲 Instalar painel</button><button class="btn ghost sm" id="logout">Sair</button></div>
     </header>
 
     <main>

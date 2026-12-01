@@ -1,5 +1,5 @@
-import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink, closeOnBackdrop } from './common.js?v=20261130-2144';
-import { loadTheme, applyTheme } from './theme.js?v=20261130-2144';
+import { h, brl, toast, STATUS_LABEL, formatDate, productDetail, productImage, db, CONFIG, configured, orderMessage, waLink, closeOnBackdrop, install } from './common.js?v=20261130-2337';
+import { loadTheme, applyTheme } from './theme.js?v=20261130-2337';
 
 const $ = (s) => document.querySelector(s);
 const newFilters = () => ({ langs: new Set(), conds: new Set(), sets: new Set(), min: null, max: null, inStock: true, onSale: false });
@@ -92,10 +92,11 @@ async function loadProducts() {
     saveCart();
     renderGrid();
   } catch (e) {
-    if (!state.products.length) $('#grid').replaceChildren(h('p', { class: 'empty' }, e.message));
-    $('#resultCount').textContent = '';
+    if (!state.products.length) { $('#grid').replaceChildren(h('p', { class: 'empty' }, e.message)); $('#resultCount').textContent = ''; }
+    else if (e.status === 0 && !offlineWarned) { offlineWarned = true; toast('Sem internet: mostrando a última lista de produtos salva.', 'warn'); }
   } finally { $('#grid').setAttribute('aria-busy', 'false'); }
 }
+let offlineWarned = false;
 
 function renderGrid() {
   const q = norm(state.search);
@@ -688,10 +689,70 @@ async function init() {
   route();
   renderCart();
   setupScrollUX();
+  setupInstall();
+  // app aberto de novo depois de um tempo (ou a internet voltou): atualiza preços e estoque
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 5 * 60_000) loadProducts();
+  });
+  addEventListener('online', () => { offlineWarned = false; loadProducts(); });
   if (!loadCachedProducts()) skeletons();
   await loadProducts();
 }
 init();
+
+// ---------- Instalar como app (ícone na tela inicial)
+/** ícone "Compartilhar" do iPhone (quadrado com seta para cima) */
+function SHARE_ICON() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'ios-share'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'ícone Compartilhar');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 3v12M8 7l4-4 4 4M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16');
+  for (const [k, v] of [['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) path.setAttribute(k, v);
+  svg.append(path);
+  return svg;
+}
+function setupInstall() {
+  const APP_HIDE = 'app-banner-off';
+  const link = $('#installLink');
+  const canOffer = () => !install.standalone && (install.available || install.ios);
+  const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(APP_HIDE) || 0) < 30 * 86400_000; } catch { return false; } };
+  let banner = null;
+  const close = (remember) => {
+    banner?.remove(); banner = null;
+    if (remember) try { localStorage.setItem(APP_HIDE, String(Date.now())); } catch { /* modo privado */ }
+  };
+  const show = () => {
+    if (banner || !canOffer() || window.parent !== window) return;
+    const ios = !install.available && install.ios;
+    banner = h('aside', { class: 'app-banner', 'aria-label': 'Instalar o app' },
+      h('img', { src: 'img/app/loja-maskable-192.png', alt: '', width: 44, height: 44 }),
+      h('div', {},
+        h('strong', {}, 'Instale o app da loja'),
+        h('small', {}, ios ? ['No Safari, toque em Compartilhar ', SHARE_ICON(), ' e depois em ', h('b', {}, '“Adicionar à Tela de Início”'), '.']
+          : 'Abre mais rápido, direto da tela inicial.')),
+      ios ? null : h('button', { type: 'button', class: 'btn primary sm', onclick: async () => {
+        close(false);
+        if (await install.prompt()) toast('App instalado! Procure o ícone na sua tela inicial.');
+      } }, 'Instalar'),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fechar', onclick: () => close(true) }, '✕'));
+    document.body.append(banner);
+  };
+  const refresh = () => {
+    if (link) link.hidden = !canOffer();
+    if (!canOffer()) close(false);
+    else if (!dismissed()) setTimeout(show, 4000);
+  };
+  link?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (install.available) { if (await install.prompt()) toast('App instalado! Procure o ícone na sua tela inicial.'); }
+    else show();
+  });
+  install.onChange(refresh);
+  refresh();
+}
 
 // ---------- Rolagem: cabeçalho que encolhe/esconde, filtros fixos, voltar ao topo
 function setupScrollUX() {

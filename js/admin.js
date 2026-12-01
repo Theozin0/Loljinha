@@ -1,5 +1,5 @@
-import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage } from './common.js?v=20261130-2144';
-import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-2144';
+import { h, brl, toast, parseBRL, centsToInput, STATUS_LABEL, formatDate, productDetail, productImage, db, auth, configured, orderMessage, waLink, waPhone, uploadImage, deleteImage, install } from './common.js?v=20261130-2337';
+import { DEFAULTS, PRESETS, FONTS, normalize, applyTheme, loadTheme, saveTheme } from './theme.js?v=20261130-2337';
 
 const $ = (s) => document.querySelector(s);
 const state = { orderStatus: 'pendente', products: [], productType: '', productSearch: '', editing: null };
@@ -45,6 +45,15 @@ $('#loginForm').addEventListener('submit', async (e) => {
   } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; }
 });
 $('#logout').addEventListener('click', () => handle(async () => { await auth.logout(); showLogin(); }));
+
+// ---------- Instalar o painel como app (ícone "Painel TCG" na tela inicial)
+const installBtn = $('#installApp');
+const syncInstall = () => { installBtn.hidden = install.standalone || !(install.available || install.ios); };
+install.onChange(syncInstall); syncInstall();
+installBtn.addEventListener('click', async () => {
+  if (install.available) { if (await install.prompt()) toast('Painel instalado! Procure o ícone “Painel TCG” na tela inicial.'); }
+  else toast('No Safari: toque em Compartilhar (o quadrado com a seta ↑) e depois em “Adicionar à Tela de Início”.', 'warn');
+});
 
 // ---------- Abas
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {

@@ -103,6 +103,10 @@ js/common.js               conexão com o Supabase e utilidades
 js/theme.js                aparência (cores, logo, textos, rodapé)
 img/icon.svg               ícone padrão
 supabase/setup.sql         banco completo (instala e atualiza)
+manifest.webmanifest       app da loja (nome, ícone, cores)
+painel.webmanifest         app do painel
+sw.js                      faz o app abrir rápido e funcionar sem internet
+img/app/                   ícones dos apps (gerados a partir do logo)
 .github/workflows/         automação que mantém o Supabase ativo
 ```
 
@@ -134,3 +138,18 @@ Na finalização, o cliente escolhe entre **🚚 Receber em casa** e **🤝 Reti
 ## Promoções com desconto
 
 No cadastro do produto, marque **🏷️ Em promoção** e informe o **preço original** e o **desconto (%)**. O preço de venda é calculado sozinho, e você também pode digitar o preço final, que o % se ajusta. Na loja aparece o selo **-X%** no card, o preço antigo riscado e o novo em destaque. O cliente pode filtrar **Só promoções** e ordenar por **Maior desconto**. Para encerrar a promoção, desmarque a opção.
+
+---
+
+## App no celular (instalar)
+
+A loja e o painel podem ser **instalados como aplicativo**, com ícone na tela inicial e abrindo em tela cheia, sem passar por loja de apps e sem custo.
+
+- **Clientes no Android ou no computador:** depois de alguns segundos aparece um aviso discreto **"Instale o app da loja"** com o botão **Instalar**. Se a pessoa fechar no ✕, ele só volta depois de 30 dias. O link **📲 Instalar o app** fica sempre no rodapé
+- **Clientes no iPhone:** o Safari não tem botão de instalar, então o aviso ensina o caminho: **Compartilhar → Adicionar à Tela de Início**
+- **Você (painel):** abra o `admin.html`, entre e toque em **📲 Instalar painel** (Android/computador). No iPhone, use **Compartilhar → Adicionar à Tela de Início**. O ícone do painel tem um **cadeado**, para não confundir com o da loja
+- **Sem internet:** a loja abre e mostra a última lista de produtos salva. Fazer pedido exige internet
+- **Atualizações:** o app sempre busca a versão nova quando há internet. Não é preciso reinstalar
+- **Painel:** por segurança, ele pede a senha de novo quando o app é fechado por completo
+
+**Se trocar o logo** na aba Aparência, o ícone do app **não muda sozinho**. Substitua os arquivos da pasta `img/app/` mantendo os mesmos nomes e tamanhos, ou peça para gerá-los de novo. O nome que aparece embaixo do ícone (**Pocket TCG** e **Painel TCG**) fica no campo `short_name` de `manifest.webmanifest` e `painel.webmanifest`.

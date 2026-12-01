@@ -689,3 +689,18 @@ html, body { overflow-x: clip; }
 .site-footer .admin-link:hover, .site-footer .admin-link:focus-visible { opacity: 1; }
 .sf-bottom .sf-copy { opacity: 1; }
 .sf-bottom .sf-copy > span, .sf-bottom .sf-copy { color: color-mix(in srgb, var(--on-navy) 75%, transparent); }
+
+/* ---------- Instalar como app (aviso discreto acima da barra inferior) */
+.app-banner { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--bottom-nav-h) + var(--space-s)); transform: translateX(-50%);
+  width: min(460px, calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .7rem;
+  padding: .7rem .6rem .7rem .7rem; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.18); animation: app-banner-in .35s var(--ease); }
+.app-banner img { width: 44px; height: 44px; border-radius: 11px; }
+.app-banner div { display: grid; gap: .1rem; min-width: 0; line-height: 1.3; }
+.app-banner strong { font-size: var(--step--1); }
+.app-banner small { color: var(--muted); font-size: var(--step--2); }
+.app-banner .ios-share { width: 1.15em; height: 1.15em; vertical-align: -.2em; color: #0a84ff; }
+@keyframes app-banner-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (prefers-reduced-motion: reduce) { .app-banner { animation: none; } }
+/* no app instalado (sem barra do navegador) o rodapé respeita a borda inferior do iPhone */
+@media (display-mode: standalone) { .site-footer { padding-bottom: env(safe-area-inset-bottom); } }
